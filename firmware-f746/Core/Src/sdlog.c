@@ -20,6 +20,42 @@
 #include "fatfs_platform.h"
 #include <stdio.h>
 #include <string.h>
+#include "bsp_driver_sd.h"
+
+extern SD_HandleTypeDef hsd1;     /* main.c */
+
+/* ---- SD erisim zaman asimi ----
+ * CubeMX'in sd_diskio.c'si HAL'e SDMMC_DATATIMEOUT (0xFFFFFFFF ms) veriyor ve
+ * yazmadan sonra kart mesgul oldugu surece sonsuz bekliyor. Kart takilirsa
+ * ana dongu (ornekleme, guvenlik, Peltier komutu) durur. bsp_driver_sd.c'deki
+ * __weak fonksiyonlar burada sinirli sureli olarak yeniden tanimlanir;
+ * hata FatFs'e RES_ERROR olarak doner, sdlog yeniden dener. */
+#define SD_IO_TIMEOUT_MS    1000U   /* bir blok grubu okuma/yazma      */
+#define SD_BUSY_TIMEOUT_MS   500U   /* islem sonrasi kartin hazir olmasi */
+
+static uint8_t SD_WaitReady(void)
+{
+  uint32_t t0 = HAL_GetTick();
+  while (HAL_SD_GetCardState(&hsd1) != HAL_SD_CARD_TRANSFER)
+  {
+    if ((HAL_GetTick() - t0) > SD_BUSY_TIMEOUT_MS) return MSD_ERROR;
+  }
+  return MSD_OK;
+}
+
+uint8_t BSP_SD_ReadBlocks(uint32_t *pData, uint32_t ReadAddr, uint32_t NumOfBlocks, uint32_t Timeout)
+{
+  (void)Timeout;
+  if (HAL_SD_ReadBlocks(&hsd1, (uint8_t *)pData, ReadAddr, NumOfBlocks, SD_IO_TIMEOUT_MS) != HAL_OK) return MSD_ERROR;
+  return SD_WaitReady();
+}
+
+uint8_t BSP_SD_WriteBlocks(uint32_t *pData, uint32_t WriteAddr, uint32_t NumOfBlocks, uint32_t Timeout)
+{
+  (void)Timeout;
+  if (HAL_SD_WriteBlocks(&hsd1, (uint8_t *)pData, WriteAddr, NumOfBlocks, SD_IO_TIMEOUT_MS) != HAL_OK) return MSD_ERROR;
+  return SD_WaitReady();
+}
 
 #if !defined(_USE_LFN) || (_USE_LFN == 0)
 #error "LOG_YYYYMMDD.txt adlari icin FatFs uzun dosya adi gerekli: CubeMX > FATFS > USE_LFN = Enabled (static buffer on BSS)"
@@ -125,6 +161,10 @@ static void UpdateFree(void)
 
 /* Acik dosyadaki veri satirlarini sayar (veri satiri rakamla baslar).
  * Tam gunluk dosya ~5 MB; okuma acilista bir kez yapilir (birkac saniye). */
+/* Hata sonrasi ayni dosya yeniden acilirken satirlar yeniden sayilmaz:
+ * 7 MB'lik dosyayi okumak ana donguyu ~20 s durduruyordu (P3, 03.12). */
+static char     known_name[32];          /* son basariyla acilan dosya, "" = yok */
+
 static uint32_t CountRecords(void)
 {
   static uint8_t buf[4096];
@@ -207,7 +247,9 @@ static uint8_t OpenLog(const DS3231_TimeDate *rtc, OpenReason why, const char *p
     if (fr != FR_OK) { Fail("dosya acma", fr); return 0; }
     file_open = 1U;
 
-    info.records = is_new ? 0U : CountRecords();
+    if (is_new)                                   info.records = 0U;
+    else if (known_name[0] && strcmp(name, known_name) == 0) { /* info.records RAM'de dogru */ }
+    else                                          info.records = CountRecords();
     if (info.records < SDLOG_MAX_RECORDS || part >= (sess[0] ? 99U : 9U)) break;
 
     (void)f_close(&logf);                    /* dolu: LOG_..._2.txt, _3 ... */
@@ -245,6 +287,7 @@ static uint8_t OpenLog(const DS3231_TimeDate *rtc, OpenReason why, const char *p
   if (fr != FR_OK) { Fail("isaret yazma", fr); return 0; }
 
   f_year = rtc->year; f_mon = rtc->month; f_day = rtc->date; f_part = part;
+  snprintf(known_name, sizeof(known_name), "%s", name);
   snprintf(info.file, sizeof(info.file), "%s", name);
   session_opened = 1U;
   unsynced       = 0;
@@ -329,6 +372,7 @@ void SdLog_Task(uint8_t active, const DS3231_TimeDate *rtc, uint8_t rtc_ok)
     {
       printf("SD: kart cikarildi\r\n");
       file_open = 0;                         /* FIL artik gecersiz; kapatmaya calisma */
+      known_name[0] = 0;                     /* baska kart takilabilir: yeniden say */
       mounted   = 0;
       (void)f_mount(NULL, SDPath, 0);
     }

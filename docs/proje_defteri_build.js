@@ -96,13 +96,62 @@ function p2Bolum(H, fig0, n0) {
   return A;
 }
 
+
+// ---------------- P3 bolumu (defterde 7.5, ara raporda tek basina) ----------------
+function p3Bolum(H, n0) {
+  const A = [];
+  A.push(H("P3 – APRBS eğitim verisi (25.11–05.12.2026)"));
+  A.push(P("Dosyalar `P3_20261125_1637.txt` ve `_2` … `_10` (her biri 86 400 satır, son parça 86 374). 10 gün, 863 974 satır. Parametreler: −100…+60 %, tutma 3–40 dk (önerilen 3–60 dk uygulanmadı, varsayılan kaldı), tohum 7E2100CF. 675 segment, 160 farklı seviye, ortalama tutma 21 dk. Güvenlik kesmesi 0, kapak hiç açılmadı, olay yok."));
+  A.push(H3("Veri bütünlüğü"));
+  A.push(B("**Tek boşluk: 03.12 15:20:55–15:21:19 (25 s).** SD yazma hatası (web sayfasındaki 1 hata). Kart yeniden bağlandı ve aynı dosyaya devam edildi. Kayıp: 25 satır (%0.003)."));
+  A.push(B("**Bu sürede ana döngü durdu:** uptime 27 s atladı, sonraki satırda peltier_ok = 0. Peltier sürücüsü 2 s komut alamayınca çıkışı kapattığı için (F072 bağlantı zaman aşımı) sistem güvende kaldı; ancak bu 25 s'de gerçek giriş 0 idi, kayıtta görünen u = 240 değil. Model eğitiminde bu aralık dışarıda bırakılmalı."));
+  A.push(B("**Sebep (yazılım):** hata sonrası yeniden açmada dosyanın satırları baştan sayılıyordu (7 MB okuma, ~19 s); ayrıca CubeMX SD sürücüsü 0xFFFFFFFF ms zaman aşımı ve sınırsız meşgul bekleme kullanıyor. 05.12'de düzeltildi (Bölüm 9)."));
+  A.push(B("**DHT22:** 48 eksik okuma (sıcaklık/nem), Peltier yüzeyi 3, ortam 2; enterpolasyonla doldurulabilir. Atlanan saniye yok, tekrar eden zaman damgası yok."));
+  A.push(B("**Ağ:** 7 yeniden bağlanma (modem/kablo kopması ve Adafruit IO'nun yeniden bağlanmada 1–2 dk geçici reddi); hepsi kendiliğinden düzeldi, SD kaydı etkilenmedi."));
+  A.push(B("**Sınırlayıcı:** yalnızca 258 s (02.12 gece, −100 %'de yüzey +1 °C sınırına geldi, oda 11 °C). Isıtma sınırı (70 °C) hiç devreye girmedi; yüzey en çok 57 °C."));
+  A.push(H3("Kapsama"));
+  A.push(TABLE(["Büyüklük", "P3 ölçümü", "Not"], [
+    ["Kabin havası", "3.7…50.1 °C; %5–95: 8.7…38.8 °C; ortanca 18.6 °C", "10–40 °C: %86.7 (benzetim %90), 40 °C üstü %4"],
+    ["Ortam", "10.8…21.9 °C, ortalama 14.2 °C", "Günlük döngü: gündüz ~18–19, gece 11–13 °C (ısıtma programı)"],
+    ["Hava ortamın altında", "%29 süre", "Benzetim %41 öngörmüştü (ortam 20 °C varsayımı)"],
+    ["Bağıl nem", "%5–95: 12…64 %, en çok 93 %", "Kış havası kuru; yüzey hiç çiğ noktasının altına inmedi"],
+    ["Komut", "Isıtma %37, soğutma %63 süre", "−100…+60 aralığından beklenen oran"],
+  ], [1.8, 3, 3.6]));
+  A.push(GAP());
+  A.push(B("**Ortam sensörü sorunu giderilmiş:** P2'de −100 %'de T_ambient 2.5–4 K yükseliyordu; P3'te güçlü soğutma segmentlerinde değişim −0.06 K."));
+  A.push(B("**Ortam değişkenliği faydalı:** soğuk oda sayesinde 11–22 °C ortam aralığı ve günlük döngü veride var; model ortama genelleme yapmayı buradan öğrenecek. Kabin dağılımı 10–20 °C'ye kaydı (planlanan ~24 °C ortalama yerine 20.5)."));
+  A.push(H3("Referans (gri kutu) modeller"));
+  A.push(P("Yapay zeka modelinin geçmesi gereken çizgiyi belirlemek için fiziksel modeller P3'ün ilk 7 gününe uyduruldu, son 3 gün (02.12 16:37–05.12 16:37, 4320 dk) hiç görülmeden serbest benzetimle (yalnızca u ve T_ambient verilerek, ölçüm geri beslenmeden) test edildi. 1 dk örnekleme, 1 dk ölü zaman, ısıtma ve soğutma için ayrı ikinci derece kazanç."));
+  A.push(TABLE(["Model", "Doğrulama RMSE", "MAE", "En büyük hata"], [
+    ["P2 modeli (ayarsız, kazanç tablosu + τ = 19 dk)", "1.85 K", "1.62 K", "5.4 K"],
+    ["Gri kutu, 1 durumlu (τ = 20.4 dk)", "0.73 K", "0.54 K", "3.2 K"],
+    ["Gri kutu, 2 durumlu (τ = 19.2 dk + yavaş 172 dk)", "0.60 K", "0.43 K", "2.9 K"],
+    ["Persistans (değişmez varsayımı), 10 / 30 dk ileri", "4.46 / 9.25 K", "—", "—"],
+  ], [4, 1.6, 1.2, 1.6]));
+  A.push(GAP());
+  A.push(B("**Sonuç:** kabin, iki durumlu basit bir fiziksel modelle 3 günlük serbest benzetimde 0.6 K içinde tahmin edilebiliyor. Yapay zeka modeli için hedef çizgi bu: aynı doğrulama setinde 0.6 K'nin anlamlı biçimde altı (ör. ≤ 0.4 K) ve özellikle en büyük hatanın (yüksek sıcaklıkta ısıtma tepeleri, ~3 K) düşmesi."));
+  A.push(B("**Hatalar nerede:** en büyük sapmalar 40 °C üstü ısıtma tepelerinde (model fazla ısıtıyor; yüksek sıcaklıkta kayıplar muhtemelen doğrusal değil). Bu bölge yapay zekanın kazanç sağlayabileceği yer."));
+  A.push(B("**P2 modelinin 1.85 K hatası:** P2 ılık odada (ortam ~20 °C) ölçüldü; büyük olasılıkla kazançlar ortam sıcaklığıyla değişiyor. Sabit kazanç tablolu modelin sınırı bu."));
+  A.push(IMGP("P3_genel.png", 620, 310));
+  A.push(CAP(`Şekil ${n0}. P3, 10 gün: kabin havası, ortam ve Peltier komutu (1 dk ortalama).`));
+  A.push(IMGP("P3_dagilim.png", 620, 196));
+  A.push(CAP(`Şekil ${n0 + 1}. P3 süre dağılımları: kabin havası ve Peltier komutu.`));
+  A.push(IMGP("P3_dogrulama.png", 620, 217));
+  A.push(CAP(`Şekil ${n0 + 2}. Doğrulama setinin ilk günü: ölçüm ve gri kutu modellerin serbest benzetimi (eğitimde görülmedi).`));
+  A.push(H3("Sonraki adımlar"));
+  A.push(N("SD düzeltmesini (05.12) karta yükle."));
+  A.push(N("P4 kapalı çevrim (7 gün): PID ve ON-OFF ile set takibi; yapay zeka kontrolcüsünün karşılaştırılacağı veri."));
+  A.push(N("P4 sürerken bilgisayarda: P3 ile model eğitimi (1D-CNN / LSTM / küçük MLP), aynı 7+3 gün bölmesiyle; STM32F746 için boyut ve süre ölçümü (X-CUBE-AI)."));
+  return A;
+}
+
 // ---------------- icerik ----------------
 const C = [];
 
 C.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Edge AI İklim Kabini – Proje Defteri")] }));
 C.push(P("Deney düzeneği, yazılım, veri formatı, test günlüğü ve kararlar", { spacing: { after: 60 } }));
 C.push(P("Tez: **Derin Öğrenme Tabanlı Gömülü Sistemler ile Akıllı Ortam Atmosferi Kontrolü için Gerçek Zamanlı Uç Birim (Edge AI) Sistem Tasarımı ve Gerçekleştirilmesi** (Yüksek Lisans) ve ilişkili TÜBİTAK 1002-A önerisi."));
-C.push(P("Son güncelleme: 25.11.2026 (P2 sonuçları). Kaynak kod: https://github.com/Mucit23/STM32F7-Edge-AI-climate-chamber"));
+C.push(P("Son güncelleme: 05.12.2026 (P3 sonuçları). Kaynak kod: https://github.com/Mucit23/STM32F7-Edge-AI-climate-chamber"));
 C.push(new TableOfContents("İçindekiler", { hyperlink: true, headingStyleRange: "1-2" }));
 C.push(new Paragraph({ children: [new PageBreak()] }));
 
@@ -203,7 +252,7 @@ C.push(H1("5. Deney protokolü"));
 C.push(TABLE(["Deney", "Tanım", "Varsayılan", "Süre"], [
   ["P1 Statik", "Seviyeler 0, +25, +50, +75, +100, 0, −25, −50, −75, −100, 0 %; her biri sabit tutulur", "60 dk × 2 tekrar", "22 sa"],
   ["P2 Basamak", "Asimetrik genlik çiftleri: [0][+15] [0][−50] [0][+30] [0][−75] [0][+50] [0][−100] % (24.11'den itibaren; önceden ±25/50/100)", "denge 60 dk, basamak 90 dk, × 2 (cihaz varsayılanı 30/60/3)", "30 sa"],
-  ["P3 APRBS", "10'luk adımlarla rastgele seviye −100…+H %, rastgele tutma süresi (deterministik xorshift32, kesintide yeniden üretilir). H = ısıtma üst sınırı (24.11'den itibaren; önceden simetrik ±100)", "10 gün, tutma 3–40 dk, H = %60", "10 gün"],
+  ["P3 APRBS", "10'luk adımlarla rastgele seviye −100…+H %, rastgele tutma süresi (deterministik xorshift32, kesintide yeniden üretilir). H = ısıtma üst sınırı (24.11'den itibaren; önceden simetrik ±100)", "10 gün, tutma 3–40 dk, H = %60 (25.11–05.12 bu ayarla koşuldu)", "10 gün"],
   ["P4 Kapalı çevrim", "Günlere göre dönen profiller: basamak tablosu, rampa (0.05 °C/dk), gece/gündüz (18/28 °C). Kontrol PID/ON-OFF dönüşümlü (3 günde bir)", "7 gün, karışık", "7 gün"],
   ["P5 Sabit set", "PID ile sabit set değeri", "25 °C, 5 gün", "5 gün"],
   ["P6 Doğrulama", "Sabit tohumlu APRBS (P3 ile aynı −100…+H aralığı) + set değerleri {22, 32, 17, 27, 37, 24} °C (2.5 sa)", "36 sa + 36 sa", "3 gün"],
@@ -275,6 +324,7 @@ C.push(CAP("Şekil 3. P1 #2 (fanlı, tam): iki tekrar, ısıtma ve soğutma."));
 C.push(IMGP("P1_kazanc_egrisi.png", 620, 238));
 C.push(CAP("Şekil 4. Basamak sonu kazanç eğrisi: eski (fansız) ve yeni (iç soğutucu + fan) yapı."));
 C.push(...p2Bolum((t) => H2("7.4 " + t), "P2_20261124_0938.png", 5));
+C.push(...p3Bolum((t) => H2("7.5 " + t), 8));
 
 // 8
 C.push(H1("8. Ölçülmüş model parametreleri"));
@@ -313,6 +363,9 @@ C.push(TABLE(["Tarih", "Karar", "Gerekçe"], [
   ["25.11", "PID Kp 150 / Ti 600 s değişmiyor", "P2 modeliyle benzetimde alternatiflerden iyi veya eşit"],
   ["25.11", "\"−25 % ölü bölge\" yorumu geri alındı", "u = 0'da kabin ortamın ~2 K üstünde; −25 % bu ofseti karşılıyor"],
   ["25.11", "Önerilen: ortam sensörü taşınacak, P3 tutma 3–60 dk", "−100 %'de T_ambient 2.5–4 K yükseliyor; en uzun segment ~3τ olmalı"],
+  ["25.11", "P3 tutma 3–40 dk ile koşuldu, sensör taşındı", "P3'te ortam etkisi kayboldu (−0.06 K)"],
+  ["05.12", "SD: yeniden açmada satır sayma atlanıyor; SD G/Ç zaman aşımı 1 s, meşgul bekleme 0.5 s", "P3'te bir SD hatası ana döngüyü 25 s durdurdu (sdlog.c, BSP_SD_Read/WriteBlocks __weak yeniden tanımı)"],
+  ["05.12", "Model başarım çizgisi: 2 durumlu gri kutu, 3 gün serbest benzetim RMSE 0.60 K", "P3 7+3 gün bölmesi; yapay zeka bunu geçmeli"],
 ], [0.9, 4.3, 4]));
 C.push(GAP());
 
@@ -326,7 +379,7 @@ C.push(TABLE(["APRBS aralığı", "Ort. kabin", "Ortam altında", "10–40 °C",
   ["−100…+50 %", "22 °C", "%48", "%94", "%4"],
 ], [2, 1.5, 1.6, 1.4, 1.4]));
 C.push(GAP());
-C.push(B("**P2 tamamlandı (25.11):** sonuçlar 7.4'te. Sıradaki test P3 APRBS (10 gün). Öncesinde ortam sensörünün yeri ve tutma süresi (3–60 dk) kararı."));
+C.push(B("**P3 tamamlandı (05.12):** sonuçlar 7.5'te. Gerçek dağılım: 10–40 °C %86.7, 40 °C üstü %4 (benzetim %90 / %9; oda beklenenden soğuktu). Sıradaki: SD düzeltmesini yükle, P4 kapalı çevrim (7 gün); paralelde P3 ile model eğitimi."));
 C.push(B("**Kabin hava sınırlayıcısı:** ısıtmada kabin havasını ≤ 50 °C tutan ikinci sınırlayıcı önerildi; şimdilik eklenmedi (60 °C donanım için sorun değil)."));
 C.push(B("**Nem/yoğuşma:** −100 %'de iç soğutucuda yoğuşma (P2'de yüzey çiğ noktasına ~2 K); nem modelde girdi olmalı."));
 C.push(B("**PID ayarı:** P2 modeliyle kontrol edildi, mevcut ayar korunuyor; P4/P5 gerçek verisiyle doğrulanacak."));
@@ -348,7 +401,14 @@ C.push(P("CubeMX ile yeniden üretmede dikkat: \"Delete previously generated fil
 // ---------------- belge ----------------
 const RAPOR = process.argv[3];   // "--p2" -> yalnizca P2 ara raporu
 let BODY = C, BASLIK = "Edge AI İklim Kabini – Proje Defteri";
-if (RAPOR === "--p2") {
+if (RAPOR === "--p3") {
+  BASLIK = "Edge AI İklim Kabini – P3 Ara Raporu";
+  BODY = [
+    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(BASLIK)] }),
+    P("Tarih: 05.12.2026. Bu rapor proje defterinin 7.5 bölümüyle aynı içeriktedir; deney düzeneği, veri formatı ve önceki testler için proje defterine bakınız."),
+    ...p3Bolum(H1, 1),
+  ];
+} else if (RAPOR === "--p2") {
   BASLIK = "Edge AI İklim Kabini – P2 Ara Raporu";
   BODY = [
     new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(BASLIK)] }),
