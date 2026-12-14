@@ -52,13 +52,8 @@ static const Btn_Def param_btns[] =
 
 static const Btn_Def run_btns[] =
 {
-  { UI_BTN_RBACK, BT_CLICK }, { UI_BTN_REVENT, BT_CLICK }, { UI_BTN_RPAUSE, BT_CLICK }, { UI_BTN_RSTOP, BT_CLICK },
-};
-
-static const Btn_Def event_btns[] =
-{
-  { UI_BTN_EV0, BT_CLICK }, { UI_BTN_EV1, BT_CLICK }, { UI_BTN_EV2, BT_CLICK }, { UI_BTN_EV3, BT_CLICK },
-  { UI_BTN_EVBACK, BT_CLICK },
+  { UI_BTN_RBACK, BT_CLICK }, { UI_BTN_RLOAD, BT_CLICK }, { UI_BTN_RAMB, BT_CLICK }, { UI_BTN_ROTHER, BT_CLICK },
+  { UI_BTN_RPAUSE, BT_CLICK }, { UI_BTN_RSTOP, BT_CLICK },
 };
 
 static const Btn_Def setup_btns[] =
@@ -158,7 +153,6 @@ static char       run_note[24];
 static void OpenMenu(void);
 static void OpenParam(uint8_t prog, uint8_t take_backup, const char *note);
 static void OpenRun(const char *note, const DS3231_TimeDate *rtc);
-static void OpenEvent(void);
 static uint8_t    fsel;
 static uint8_t    rtc_last_sec = 0xFF;
 
@@ -364,14 +358,18 @@ static void SetRunButtons(Exp_State stt)
 {
   uint8_t running = (stt == EXP_RUNNING || stt == EXP_PAUSED) ? 1U : 0U;
   UI_SetButtonLabel(UI_BTN_RBACK,  "GERI", NULL, UI_STYLE_NORMAL);
-  UI_SetButtonLabel(UI_BTN_REVENT, "OLAY", NULL, running ? UI_STYLE_WARN : UI_STYLE_DISABLED);
+  UI_SetButtonLabel(UI_BTN_RLOAD,  "ISIL",  "yuk",       running ? UI_STYLE_WARN : UI_STYLE_DISABLED);
+  UI_SetButtonLabel(UI_BTN_RAMB,   "ORTAM", "dis ortam", running ? UI_STYLE_WARN : UI_STYLE_DISABLED);
+  UI_SetButtonLabel(UI_BTN_ROTHER, "DIGER", "olay",      running ? UI_STYLE_NORMAL : UI_STYLE_DISABLED);
   if (stt == EXP_PAUSED)       UI_SetButtonLabel(UI_BTN_RPAUSE, "DEVAM", NULL, UI_STYLE_PRIMARY);
   else if (stt == EXP_RUNNING) UI_SetButtonLabel(UI_BTN_RPAUSE, "DURAKLAT", NULL, UI_STYLE_NORMAL);
   else                         UI_SetButtonLabel(UI_BTN_RPAUSE, "--", NULL, UI_STYLE_DISABLED);
   if (stt == EXP_DONE) UI_SetButtonLabel(UI_BTN_RSTOP, "TAMAM", NULL, UI_STYLE_PRIMARY);
   else                 UI_SetButtonLabel(UI_BTN_RSTOP, "DURDUR", NULL, running ? UI_STYLE_DANGER : UI_STYLE_DISABLED);
   UI_DrawButton(UI_BTN_RBACK, 0U);
-  UI_DrawButton(UI_BTN_REVENT, 0U);
+  UI_DrawButton(UI_BTN_RLOAD, 0U);
+  UI_DrawButton(UI_BTN_RAMB, 0U);
+  UI_DrawButton(UI_BTN_ROTHER, 0U);
   UI_DrawButton(UI_BTN_RPAUSE, 0U);
   UI_DrawButton(UI_BTN_RSTOP, 0U);
 }
@@ -446,17 +444,6 @@ static void OpenRun(const char *note, const DS3231_TimeDate *rtc)
   Go(SCREEN_EXP_RUN);
 }
 
-static void OpenEvent(void)
-{
-  UI_DrawPage("OLAY ISARETLE", "log'a yazilir");
-  UI_SetButtonLabel(UI_BTN_EV0, "KAPAK", "otomatik (D7)", UI_STYLE_DISABLED);
-  UI_SetButtonLabel(UI_BTN_EV1, "ISIL YUK", "su sisesi vb.", UI_STYLE_WARN);
-  UI_SetButtonLabel(UI_BTN_EV2, "DIS ORTAM", "degisti", UI_STYLE_WARN);
-  UI_SetButtonLabel(UI_BTN_EV3, "DIGER", NULL, UI_STYLE_NORMAL);
-  UI_SetButtonLabel(UI_BTN_EVBACK, "GERI", NULL, UI_STYLE_NORMAL);
-  for (uint8_t i = 0; i < 5U; i++) UI_DrawButton((UI_ButtonId)(UI_BTN_EV0 + i), 0U);
-  Go(SCREEN_EXP_EVENT);
-}
 
 static void SaveClock(void)
 {
@@ -591,7 +578,22 @@ static void Fire(UI_ButtonId id, const DS3231_TimeDate *rtc, uint8_t rtc_ok)
     {
       Exp_State es = Exp_GetStatus()->state;
       if (id == UI_BTN_RBACK) BackToMain();
-      else if (id == UI_BTN_REVENT && (es == EXP_RUNNING || es == EXP_PAUSED)) OpenEvent();
+      else if ((id == UI_BTN_RLOAD || id == UI_BTN_RAMB || id == UI_BTN_ROTHER) &&
+               (es == EXP_RUNNING || es == EXP_PAUSED))
+      {
+        /* olay tek dokunusla: log'a "# OLAY n: ..." + event sutunu; kapak D7'den otomatik */
+        Exp_Event ev = (id == UI_BTN_RLOAD) ? EXP_EVT_LOAD : (id == UI_BTN_RAMB) ? EXP_EVT_AMBIENT : EXP_EVT_OTHER;
+        char note[24];
+        if (rtc_ok)
+        {
+          Exp_MarkEvent(ev, rtc);
+          snprintf(note, sizeof(note), "OLAY %s %02u:%02u:%02u",
+                   (ev == EXP_EVT_LOAD) ? "YUK" : (ev == EXP_EVT_AMBIENT) ? "ORTAM" : "DIGER",
+                   rtc->hours, rtc->minutes, rtc->seconds);
+        }
+        else snprintf(note, sizeof(note), "saat yok, kaydedilmedi");
+        OpenRun(note, rtc);
+      }
       else if (id == UI_BTN_RPAUSE && (es == EXP_RUNNING || es == EXP_PAUSED))
       {
         if (rtc_ok) Exp_PauseToggle(rtc);
@@ -612,17 +614,6 @@ static void Fire(UI_ButtonId id, const DS3231_TimeDate *rtc, uint8_t rtc_ok)
     case SCREEN_CONFIRM_EXPSTOP:
       if (id == UI_BTN_YES) { Exp_Stop(); BackToMain(); }
       else                  OpenRun(NULL, rtc);
-      break;
-
-    case SCREEN_EXP_EVENT:
-      if (id == UI_BTN_EV0) break;                 /* kapak olayi anahtardan otomatik */
-      if (id >= UI_BTN_EV1 && id <= UI_BTN_EV3)
-      {
-        static const Exp_Event ev[4] = { EXP_EVT_DOOR, EXP_EVT_LOAD, EXP_EVT_AMBIENT, EXP_EVT_OTHER };
-        if (rtc_ok) Exp_MarkEvent(ev[id - UI_BTN_EV0], rtc);
-        OpenRun("olay kaydedildi", rtc);
-      }
-      else OpenRun(NULL, rtc);
       break;
 
     default:
@@ -673,7 +664,6 @@ void Screen_Task(const DS3231_TimeDate *rtc, uint8_t rtc_ok)
     case SCREEN_EXP_MENU:  list = menu_btns;  n = (uint8_t)(sizeof(menu_btns) / sizeof(menu_btns[0]));   break;
     case SCREEN_EXP_PARAM: list = param_btns; n = (uint8_t)(sizeof(param_btns) / sizeof(param_btns[0])); break;
     case SCREEN_EXP_RUN:   list = run_btns;   n = (uint8_t)(sizeof(run_btns) / sizeof(run_btns[0]));     break;
-    case SCREEN_EXP_EVENT: list = event_btns; n = (uint8_t)(sizeof(event_btns) / sizeof(event_btns[0])); break;
     default:                  list = main_btns;    n = (uint8_t)(sizeof(main_btns) / sizeof(main_btns[0]));       break;
   }
 

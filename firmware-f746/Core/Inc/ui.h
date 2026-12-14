@@ -73,9 +73,8 @@ typedef enum
   UI_BTN_PP0, UI_BTN_PP1, UI_BTN_PP2, UI_BTN_PP3,
   UI_BTN_PBACK, UI_BTN_PSTART,
   /* Calisan deney sayfasi */
-  UI_BTN_RBACK, UI_BTN_REVENT, UI_BTN_RPAUSE, UI_BTN_RSTOP,
-  /* Olay sayfasi */
-  UI_BTN_EV0, UI_BTN_EV1, UI_BTN_EV2, UI_BTN_EV3, UI_BTN_EVBACK,
+  /* olaylar dogrudan bu sayfada (kapak D7 anahtarindan otomatik) */
+  UI_BTN_RBACK, UI_BTN_RLOAD, UI_BTN_RAMB, UI_BTN_ROTHER, UI_BTN_RPAUSE, UI_BTN_RSTOP,
   UI_BTN_COUNT
 } UI_ButtonId;
 

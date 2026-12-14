@@ -98,15 +98,13 @@ static const UI_Rect btn_rect[UI_BTN_COUNT] =
   { 406U,  34U,  68U, 40U }, { 406U,  78U,  68U, 40U }, { 406U, 122U,  68U, 40U }, { 406U, 166U,  68U, 40U },
   {  10U, 214U, 140U, 52U },   /* UI_BTN_PBACK                         */
   { 334U, 214U, 140U, 52U },   /* UI_BTN_PSTART                        */
-  /* Calisan deney */
-  {   8U, 214U, 110U, 52U },   /* UI_BTN_RBACK                         */
-  { 124U, 214U, 110U, 52U },   /* UI_BTN_REVENT                        */
-  { 240U, 214U, 116U, 52U },   /* UI_BTN_RPAUSE                        */
-  { 362U, 214U, 110U, 52U },   /* UI_BTN_RSTOP                         */
-  /* Olay: 2 x 2 */
-  {   8U,  40U, 228U, 58U }, { 244U,  40U, 228U, 58U },
-  {   8U, 106U, 228U, 58U }, { 244U, 106U, 228U, 58U },
-  {  10U, 214U, 140U, 52U },   /* UI_BTN_EVBACK                        */
+  /* Calisan deney: 6 buton (Font16 11 px/karakter: DURAKLAT = 88 px) */
+  {   8U, 214U,  56U, 52U },   /* UI_BTN_RBACK   GERI                  */
+  {  69U, 214U,  64U, 52U },   /* UI_BTN_RLOAD   ISIL / yuk            */
+  { 138U, 214U,  70U, 52U },   /* UI_BTN_RAMB    ORTAM / dis ortam     */
+  { 213U, 214U,  66U, 52U },   /* UI_BTN_ROTHER  DIGER                 */
+  { 284U, 214U,  98U, 52U },   /* UI_BTN_RPAUSE                        */
+  { 387U, 214U,  82U, 52U },   /* UI_BTN_RSTOP                         */
 };
 
 static uint8_t rec_active = 0U;

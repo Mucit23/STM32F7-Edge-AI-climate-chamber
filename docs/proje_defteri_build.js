@@ -182,12 +182,12 @@ function p4Bolum(H, n0) {
   A.push(IMGP("P4_pid_onoff.png", 620, 310));
   A.push(CAP(`Şekil ${n0 + 1}. Aynı basamaklar (35 → 20 → 30 °C): PID (üst) ve ON/OFF (alt).`));
   A.push(H3("P5 – bozucu testi planı"));
-  A.push(P("P5, PID ile sabit ayar noktasında (varsayılan 25 °C, 5 gün, dither yok) bozuculara verilen tepkiyi ölçer. Bozucular elle uygulanır; kapak açılışı D7 anahtarıyla kendiliğinden, diğerleri OLAY sayfasındaki düğmelerle işaretlenir. Bu veri hem PID'in bozucu bastırma başarımını hem de modelin bozucuları tanımayı öğrenmesini sağlar; yapay zeka kontrolcüsü aynı senaryolarla karşılaştırılacak."));
+  A.push(P("P5, PID ile sabit ayar noktasında (varsayılan 25 °C, 5 gün, dither yok) bozuculara verilen tepkiyi ölçer. Bozucular elle uygulanır; kapak açılışı D7 anahtarıyla kendiliğinden, diğerleri deney ekranındaki ISIL / ORTAM / DIGER düğmeleriyle tek dokunuşla işaretlenir (14.12'de OLAY alt sayfası kaldırıldı). Bu veri hem PID'in bozucu bastırma başarımını hem de modelin bozucuları tanımayı öğrenmesini sağlar; yapay zeka kontrolcüsü aynı senaryolarla karşılaştırılacak."));
   A.push(TABLE(["Gün", "Bozucu", "Nasıl", "İşaret"], [
     ["1", "Kapak açma", "10 s, 30 s, 1 dk, 3 dk; aralarında en az 2 sa", "Otomatik (D7)"],
-    ["2", "Soğuk ısıl yük", "0.5 L su şişesi, buzdolabından (~5 °C), 3 sa içeride, sonra çıkar", "ISIL YUK (koy) + ISIL YUK (çıkar)"],
-    ["3", "Sıcak ısıl yük", "0.5 L su, ~50 °C, 3 sa içeride, sonra çıkar", "ISIL YUK × 2"],
-    ["4", "Dış ortam", "Oda ısıtıcısı aç/kapa veya pencere; değişim anında işaretle", "DIS ORTAM"],
+    ["2", "Soğuk ısıl yük", "0.5 L su şişesi, buzdolabından (~5 °C), 3 sa içeride, sonra çıkar", "ISIL (koy) + ISIL (çıkar)"],
+    ["3", "Sıcak ısıl yük", "0.5 L su, ~50 °C, 3 sa içeride, sonra çıkar", "ISIL × 2"],
+    ["4", "Dış ortam", "Oda ısıtıcısı aç/kapa veya pencere; değişim anında işaretle", "ORTAM"],
     ["5", "Bozucu yok", "Referans gün (yalnızca doğal gün/gece ortam değişimi)", "—"],
   ], [0.6, 1.8, 4.2, 2.2]));
   A.push(GAP());
@@ -421,6 +421,7 @@ C.push(TABLE(["Tarih", "Karar", "Gerekçe"], [
   ["05.12", "Model başarım çizgisi: 2 durumlu gri kutu, 3 gün serbest benzetim RMSE 0.60 K", "P3 7+3 gün bölmesi; yapay zeka bunu geçmeli"],
   ["14.12", "Karşılaştırma referansı PID (Kp 150, Ti 600 s): kalıcı ±0.05 K, std 0.17 K, aşım 0.8 K, oturma ~36 dk", "P4; ON/OFF zayıf referans (tepe-tepe 3.3 K, %100 güç)"],
   ["14.12", "P5 25 °C / 5 gün, bozucu planı 7.6'daki gibi", "Oda 7–22 °C: 25 °C'de kabin hep ısıtmada"],
+  ["14.12", "Olay düğmeleri (ISIL, ORTAM, DIGER) doğrudan deney ekranında; OLAY alt sayfası kaldırıldı", "P5'te tek dokunuşla işaretleme"],
 ], [0.9, 4.3, 4]));
 C.push(GAP());
 

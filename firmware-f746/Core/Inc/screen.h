@@ -21,7 +21,6 @@ typedef enum
   SCREEN_EXP_MENU,          /* deney secimi                    */
   SCREEN_EXP_PARAM,         /* parametreler + BASLAT           */
   SCREEN_EXP_RUN,           /* calisan deney izleme            */
-  SCREEN_EXP_EVENT,         /* OLAY isaretleme                 */
   SCREEN_CONFIRM_START,     /* test baslatma onayi             */
   SCREEN_CONFIRM_EXPSTOP    /* test durdurma onayi             */
 } Screen_Id;
