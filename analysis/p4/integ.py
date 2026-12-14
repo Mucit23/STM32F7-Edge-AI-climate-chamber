@@ -1,0 +1,8 @@
+exec(open('load4.py').read())
+print(len(df), df.ts.iloc[0], df.ts.iloc[-1])
+d=df.ts.diff().dt.total_seconds()
+big=df[d>1.5]; print(pd.DataFrame({'ts':big.ts,'gap_s':d[d>1.5]}).to_string())
+print('tekrar',df.ts.duplicated().sum())
+for c in ['T_air_dht','RH_dht','T_heatsink','T_ambient']: print(c,'NaN',df[c].isna().sum(),df[c].min(),df[c].max())
+print('safety',df.safety.value_counts().to_dict(),'door',df.door.value_counts().to_dict(),'event',df.event.value_counts().to_dict())
+print('sinirli',(df.u_req!=df.u_cmd).sum(),'peltier_ok0',(df.peltier_ok==0).sum())

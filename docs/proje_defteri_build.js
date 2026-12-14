@@ -145,13 +145,65 @@ function p3Bolum(H, n0) {
   return A;
 }
 
+
+// ---------------- P4 bolumu (defterde 7.6, ara raporda tek basina) ----------------
+function p4Bolum(H, n0) {
+  const A = [];
+  A.push(H("P4 – kapalı çevrim, PID ve ON/OFF (05.12–12.12.2026)"));
+  A.push(P("Dosyalar `P4_20261205_1706.txt` ve `_2` … `_7`; 595 817 satır. Parametreler: 7 gün, karma kontrol (gün 1–3 PID, 4–6 ON/OFF, 7 PID), Kp = 150 komut/K, Ti = 600 s, PID'e ±%5 dakikalık dither; ON/OFF histerezis ±0.5 K, ±%100. Profiller günlere göre döner: basamak (8 × 3 sa: 25, 35, 20, 30, 15, 28, 40, 22 °C), rampa (0.05 K/dk, 20→40→15→20 °C), gün/gece (18/28 °C, 1 sa geçiş). Ortam 7.2–21.8 °C. Güvenlik kesmesi, sınırlayıcı müdahalesi, kapak açılışı yok. 05.12 SD düzeltmesinden sonra SD hatası yok."));
+  A.push(H3("Veri bütünlüğü"));
+  A.push(B("**Üç enerji kesintisi:** 07.12 11:12 (34 s), 08.12 10:14–11:48 (94 dk), 11.12 08:32–09:28 (55 dk, iki kısa yeniden başlama). Deney saat çizelgesine göre devam etti; kayıp ~2.5 sa (%1.5). Kesinti sonrası kabin ortama soğumuş olarak başladı (08.12'de 13.7 °C, ayar 28 °C) ve PID toparladı; bu geçişler model için ek basamak verisi."));
+  A.push(B("**Ağ:** 17 yeniden bağlanma (kesintiler ve 08–09.12'de Adafruit IO'nun tekrarlı reddi); SD kaydını etkilemedi. DHT22 46 eksik okuma."));
+  A.push(H3("PID ve ON/OFF karşılaştırması"));
+  A.push(TABLE(["Gün / profil", "Kontrol", "RMSE (K)", "±0.5 K içinde", "Ort. |u|"], [
+    ["1 basamak", "PID", "1.92", "%89", "%23"],
+    ["2 rampa", "PID", "0.22", "%99", "%20"],
+    ["3 gün/gece", "PID", "0.79*", "%98", "%13"],
+    ["4 basamak", "ON/OFF", "2.27", "%24", "%100"],
+    ["5 rampa", "ON/OFF", "1.37", "%26", "%100"],
+    ["6 gün/gece", "ON/OFF", "1.52", "%25", "%100"],
+    ["7 basamak", "PID", "1.90", "%89", "%24"],
+  ], [2, 1.4, 1.4, 1.6, 1.4]));
+  A.push(GAP());
+  A.push(P("* 94 dk'lık kesinti sonrası 13.7 → 28 °C toparlanma dahil; kesinti sonrası 1.7 sa hariç RMSE 0.18 K. Basamak günlerindeki RMSE büyük oranda basamak anlarındaki geçici hatadan gelir (10–20 K'lik set değişimi)."));
+  A.push(TABLE(["Basamak ölçütü (8 basamak ort.)", "PID (gün 1 ve 7)", "ON/OFF (gün 4)"], [
+    ["Aşım", "0.8 K (0.4–1.5)", "1.5 K (0.9–2.2)"],
+    ["Oturma süresi (±0.5 K)", "36 dk (6–92)", "oturmuyor"],
+    ["Son 1 sa ortalama hata", "±0.05 K", "+0.15…+1.0 K (hep yukarıda)"],
+    ["Son 1 sa std / tepe-tepe", "0.17 K / 0.8 K", "1.08 K / 3.3 K"],
+    ["Ortalama |komut|", "%24", "%100"],
+  ], [3, 2.6, 2.6]));
+  A.push(GAP());
+  A.push(B("**PID, P2 modelinden yapılan benzetimi doğruladı:** benzetim aşımı 0.85 K, ölçüm 0.8 K. Kalıcı durumda hata ±0.05 K, salınım 0.17 K std (dither ±%5 ve DHT22'nin 0.1 K adımı dahil). Rampa takibi 0.20 K RMSE."));
+  A.push(B("**Aşım yöne göre farklı:** soğutmaya geçen basamaklarda (35→20, 30→15, 40→22) aşım 0.8–1.5 K, ısıtma basamaklarında 0.4–0.7 K. Tek kazançlı PID, ısıtma ve soğutma kazançları arasındaki ~4 kat farkı karşılayamıyor; yapay zeka veya kazanç programlaması için açık bir iyileştirme alanı."));
+  A.push(B("**ON/OFF tam güçte sürekli anahtarlıyor:** ±%100 arasında ~6.7 dk periyotlu salınım (saatte ~9 çevrim), tepe-tepe 3.3 K. Ortalama sıcaklık ayarın 0.15–1.0 K üstünde, çünkü ısıtma soğutmadan güçlü. Ortalama |komut| %100, PID'in ~4 katı; Peltier'in sürekli tam güçte ters dönmesi ayrıca termal yorulma demek."));
+  A.push(IMGP("P4_genel.png", 620, 310));
+  A.push(CAP(`Şekil ${n0}. P4, 7 gün: kabin havası, ayar noktası, ortam ve Peltier komutu (1 dk ortalama).`));
+  A.push(IMGP("P4_pid_onoff.png", 620, 310));
+  A.push(CAP(`Şekil ${n0 + 1}. Aynı basamaklar (35 → 20 → 30 °C): PID (üst) ve ON/OFF (alt).`));
+  A.push(H3("P5 – bozucu testi planı"));
+  A.push(P("P5, PID ile sabit ayar noktasında (varsayılan 25 °C, 5 gün, dither yok) bozuculara verilen tepkiyi ölçer. Bozucular elle uygulanır; kapak açılışı D7 anahtarıyla kendiliğinden, diğerleri OLAY sayfasındaki düğmelerle işaretlenir. Bu veri hem PID'in bozucu bastırma başarımını hem de modelin bozucuları tanımayı öğrenmesini sağlar; yapay zeka kontrolcüsü aynı senaryolarla karşılaştırılacak."));
+  A.push(TABLE(["Gün", "Bozucu", "Nasıl", "İşaret"], [
+    ["1", "Kapak açma", "10 s, 30 s, 1 dk, 3 dk; aralarında en az 2 sa", "Otomatik (D7)"],
+    ["2", "Soğuk ısıl yük", "0.5 L su şişesi, buzdolabından (~5 °C), 3 sa içeride, sonra çıkar", "ISIL YUK (koy) + ISIL YUK (çıkar)"],
+    ["3", "Sıcak ısıl yük", "0.5 L su, ~50 °C, 3 sa içeride, sonra çıkar", "ISIL YUK × 2"],
+    ["4", "Dış ortam", "Oda ısıtıcısı aç/kapa veya pencere; değişim anında işaretle", "DIS ORTAM"],
+    ["5", "Bozucu yok", "Referans gün (yalnızca doğal gün/gece ortam değişimi)", "—"],
+  ], [0.6, 1.8, 4.2, 2.2]));
+  A.push(GAP());
+  A.push(N("Aynı anda tek bozucu; her bozucudan sonra en az 2 sa (≈ 6τ) bekle. Gece bozucusuz kalabilir."));
+  A.push(N("Şişe Peltier soğutucusuna ve fana değmesin; yeri her seferinde aynı olsun."));
+  A.push(N("Olay kodu yalnızca zamanı kaydeder: süre, su miktarı ve sıcaklığı gibi ayrıntıları kısa bir listeye not et (saat – bozucu – ayrıntı)."));
+  return A;
+}
+
 // ---------------- icerik ----------------
 const C = [];
 
 C.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Edge AI İklim Kabini – Proje Defteri")] }));
 C.push(P("Deney düzeneği, yazılım, veri formatı, test günlüğü ve kararlar", { spacing: { after: 60 } }));
 C.push(P("Tez: **Derin Öğrenme Tabanlı Gömülü Sistemler ile Akıllı Ortam Atmosferi Kontrolü için Gerçek Zamanlı Uç Birim (Edge AI) Sistem Tasarımı ve Gerçekleştirilmesi** (Yüksek Lisans) ve ilişkili TÜBİTAK 1002-A önerisi."));
-C.push(P("Son güncelleme: 05.12.2026 (P3 sonuçları). Kaynak kod: https://github.com/Mucit23/STM32F7-Edge-AI-climate-chamber"));
+C.push(P("Son güncelleme: 14.12.2026 (P4 sonuçları, P5 planı). Kaynak kod: https://github.com/Mucit23/STM32F7-Edge-AI-climate-chamber"));
 C.push(new TableOfContents("İçindekiler", { hyperlink: true, headingStyleRange: "1-2" }));
 C.push(new Paragraph({ children: [new PageBreak()] }));
 
@@ -254,7 +306,7 @@ C.push(TABLE(["Deney", "Tanım", "Varsayılan", "Süre"], [
   ["P2 Basamak", "Asimetrik genlik çiftleri: [0][+15] [0][−50] [0][+30] [0][−75] [0][+50] [0][−100] % (24.11'den itibaren; önceden ±25/50/100)", "denge 60 dk, basamak 90 dk, × 2 (cihaz varsayılanı 30/60/3)", "30 sa"],
   ["P3 APRBS", "10'luk adımlarla rastgele seviye −100…+H %, rastgele tutma süresi (deterministik xorshift32, kesintide yeniden üretilir). H = ısıtma üst sınırı (24.11'den itibaren; önceden simetrik ±100)", "10 gün, tutma 3–40 dk, H = %60 (25.11–05.12 bu ayarla koşuldu)", "10 gün"],
   ["P4 Kapalı çevrim", "Günlere göre dönen profiller: basamak tablosu, rampa (0.05 °C/dk), gece/gündüz (18/28 °C). Kontrol PID/ON-OFF dönüşümlü (3 günde bir)", "7 gün, karışık", "7 gün"],
-  ["P5 Sabit set", "PID ile sabit set değeri", "25 °C, 5 gün", "5 gün"],
+  ["P5 Bozucu", "PID ile sabit ayar noktası + elle bozucular (kapak, ısıl yük, ortam), OLAY işaretleri; plan 7.6'da", "25 °C, 5 gün", "5 gün"],
   ["P6 Doğrulama", "Sabit tohumlu APRBS (P3 ile aynı −100…+H aralığı) + set değerleri {22, 32, 17, 27, 37, 24} °C (2.5 sa)", "36 sa + 36 sa", "3 gün"],
   ["TAM PROTOKOL", "P1 → P2 → P3 → P4 → P6", "—", "~22 gün"],
 ], [1.6, 4.6, 2.2, 0.9]));
@@ -325,6 +377,7 @@ C.push(IMGP("P1_kazanc_egrisi.png", 620, 238));
 C.push(CAP("Şekil 4. Basamak sonu kazanç eğrisi: eski (fansız) ve yeni (iç soğutucu + fan) yapı."));
 C.push(...p2Bolum((t) => H2("7.4 " + t), "P2_20261124_0938.png", 5));
 C.push(...p3Bolum((t) => H2("7.5 " + t), 8));
+C.push(...p4Bolum((t) => H2("7.6 " + t), 11));
 
 // 8
 C.push(H1("8. Ölçülmüş model parametreleri"));
@@ -366,6 +419,8 @@ C.push(TABLE(["Tarih", "Karar", "Gerekçe"], [
   ["25.11", "P3 tutma 3–40 dk ile koşuldu, sensör taşındı", "P3'te ortam etkisi kayboldu (−0.06 K)"],
   ["05.12", "SD: yeniden açmada satır sayma atlanıyor; SD G/Ç zaman aşımı 1 s, meşgul bekleme 0.5 s", "P3'te bir SD hatası ana döngüyü 25 s durdurdu (sdlog.c, BSP_SD_Read/WriteBlocks __weak yeniden tanımı)"],
   ["05.12", "Model başarım çizgisi: 2 durumlu gri kutu, 3 gün serbest benzetim RMSE 0.60 K", "P3 7+3 gün bölmesi; yapay zeka bunu geçmeli"],
+  ["14.12", "Karşılaştırma referansı PID (Kp 150, Ti 600 s): kalıcı ±0.05 K, std 0.17 K, aşım 0.8 K, oturma ~36 dk", "P4; ON/OFF zayıf referans (tepe-tepe 3.3 K, %100 güç)"],
+  ["14.12", "P5 25 °C / 5 gün, bozucu planı 7.6'daki gibi", "Oda 7–22 °C: 25 °C'de kabin hep ısıtmada"],
 ], [0.9, 4.3, 4]));
 C.push(GAP());
 
@@ -379,6 +434,7 @@ C.push(TABLE(["APRBS aralığı", "Ort. kabin", "Ortam altında", "10–40 °C",
   ["−100…+50 %", "22 °C", "%48", "%94", "%4"],
 ], [2, 1.5, 1.6, 1.4, 1.4]));
 C.push(GAP());
+C.push(B("**P4 tamamlandı (12.12):** sonuçlar 7.6'da. Sıradaki P5 bozucu testi (5 gün). İyileştirme alanı: soğutmaya geçişte aşım (tek kazanç); yapay zeka veya kazanç programlaması."));
 C.push(B("**P3 tamamlandı (05.12):** sonuçlar 7.5'te. Gerçek dağılım: 10–40 °C %86.7, 40 °C üstü %4 (benzetim %90 / %9; oda beklenenden soğuktu). Sıradaki: SD düzeltmesini yükle, P4 kapalı çevrim (7 gün); paralelde P3 ile model eğitimi."));
 C.push(B("**Kabin hava sınırlayıcısı:** ısıtmada kabin havasını ≤ 50 °C tutan ikinci sınırlayıcı önerildi; şimdilik eklenmedi (60 °C donanım için sorun değil)."));
 C.push(B("**Nem/yoğuşma:** −100 %'de iç soğutucuda yoğuşma (P2'de yüzey çiğ noktasına ~2 K); nem modelde girdi olmalı."));
@@ -401,7 +457,14 @@ C.push(P("CubeMX ile yeniden üretmede dikkat: \"Delete previously generated fil
 // ---------------- belge ----------------
 const RAPOR = process.argv[3];   // "--p2" -> yalnizca P2 ara raporu
 let BODY = C, BASLIK = "Edge AI İklim Kabini – Proje Defteri";
-if (RAPOR === "--p3") {
+if (RAPOR === "--p4") {
+  BASLIK = "Edge AI İklim Kabini – P4 Ara Raporu";
+  BODY = [
+    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(BASLIK)] }),
+    P("Tarih: 14.12.2026. Bu rapor proje defterinin 7.6 bölümüyle aynı içeriktedir; deney düzeneği, veri formatı ve önceki testler için proje defterine bakınız."),
+    ...p4Bolum(H1, 1),
+  ];
+} else if (RAPOR === "--p3") {
   BASLIK = "Edge AI İklim Kabini – P3 Ara Raporu";
   BODY = [
     new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(BASLIK)] }),
