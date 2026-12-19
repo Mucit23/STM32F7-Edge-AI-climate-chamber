@@ -197,13 +197,54 @@ function p4Bolum(H, n0) {
   return A;
 }
 
+
+// ---------------- P5 bolumu (defterde 7.7, ara raporda tek basina) ----------------
+function p5Bolum(H, n0) {
+  const A = [];
+  A.push(H("P5 – bozucu testi, PID 25 °C (14.12–19.12.2026)"));
+  A.push(P("Dosyalar `P5_20261214_1317.txt` ve `_2` … `_4`; 288 922 satır (planlanan 120 saatin 80.3 saati). Kp = 150, Ti = 600 s, dither yok. Ortam 7.7–21.1 °C (ofis: gündüz ısıtıcı/klima açık, gece kapalı). Güvenlik kesmesi ve sınırlayıcı müdahalesi yok. Olaylar: 10 kapak açılışı, 3 ısıl yük işareti, 7 dış ortam işareti."));
+  A.push(H3("Veri kaybı: ağ kaynaklı donma"));
+  A.push(B("**15.12 19:47 – 17.12 10:53 (39 sa) kayıt yok.** Adafruit IO bağlantısı koptu, iki kez \"kullanıcı/anahtar reddedildi\" yanıtı geldi, yeniden bağlandıktan ~95 s sonra MCU tamamen dondu (ekran, kayıt, kontrol). Peltier sürücüsü 2 s zaman aşımıyla çıkışı kapattı; kabin ortama soğudu (17.12 sabah 12.0 °C)."));
+  A.push(B("**17.12'de kablo her takıldığında 1–3 dk içinde yeniden dondu** (10:55, 13:14, 13:21; reset ile kurtarıldı). Kablosuz çalışmada sorun yok. Sebep henüz belirlenmedi: aday Adafruit'ten gelen bir mesajın LwIP MQTT/ETH yolunda işlenmesi. Testler kablosuz sürdürülüyor."));
+  A.push(B("**Reset sonrası toparlanma:** 12.0 → 25 °C, aşım 1.1 K, ±0.3 K'ye dönüş 49 dk. Büyük basamak tepkisi olarak kullanılabilir; bozucu istatistiklerine katılmadı."));
+  A.push(H3("Bozucusuz çalışma"));
+  A.push(B("**56.9 sa sakin dönem** (olaylardan sonraki 2.5 sa ve resetlerden sonraki 2 sa hariç): ortalama hata −0.001 K, std 0.046 K, en büyük |hata| 0.30 K, sürenin %99.6'sı ±0.3 K içinde (DHT22 0.1 K adımı sınırında)."));
+  A.push(B("**Gece/gündüz ortam değişimi neredeyse etkisiz:** ısıtıcı kapanınca ortam 3 saatte 7–8 K düşüyor (19 → 11 °C), sabah açılınca 2 saatte ~10 K yükseliyor. Tek başına (17.12 17:36) hata −0.3…+0.2 K; komut %4 → %18. Yavaş bozucuları PID'in integral terimi rahatça karşılıyor."));
+  A.push(H3("Bozucu tepkileri"));
+  A.push(TABLE(["Olay", "Ortam", "Tepe hata", "Tepeye", "±0.3 K'ye dönüş", "IAE (K·dk)", "Komut aralığı"], [
+    ["Kapak 26 s", "13.7 °C", "−1.3 K", "0.5 dk", "6 dk", "8.7", "%2…%25"],
+    ["Kapak 48 s (ısıtıcı yeni açılmış)", "9.8 °C", "−7.0 K", "0.9 dk", "26 dk", "28.1", "%2…%100"],
+    ["Kapak 55 s", "18.5 °C", "−1.1 K", "1.0 dk", "8 dk", "8.1", "−%1…%22"],
+    ["Kapak 3 dk 24 s", "14.1 °C", "−4.3 K / +2.6 K", "2.8 dk", "18 dk", "31.3", "−%18…%90"],
+    ["Soğuk su 0.5 L (1.)", "17.1 °C", "−3.0 K", "1.8 dk", "51 dk", "28.7", "%9…%65"],
+    ["Soğuk su 0.5 L (2.)", "19.6 °C", "−2.4 K", "2.7 dk", "78 dk", "33.1", "%4…%51"],
+    ["Sıcak su 0.5 L", "17.5 °C", "+7.5 K / −1.1 K", "6.7 dk", "131 dk", "294", "−%100…%22"],
+    ["Şişe çıkarma (3 kez)", "—", "≤ 0.6 K", "—", "≤ 5 dk", "≤ 6", "—"],
+  ], [2.6, 1.0, 1.4, 0.9, 1.3, 1.0, 1.4]));
+  A.push(GAP());
+  A.push(B("**Kapak etkisi ortam farkı ve süreyle büyüyor:** 25 °C kabine 9.8 °C hava girince 48 s'lik açılış −7 K, 14–18 °C'de 26–55 s'lik açılışlar yalnızca −1.1…−1.3 K. 3.4 dk'lık açılışta kapak kapanınca +2.6 K aşım (ısıtma tam güçteyken hava değişimi kesiliyor)."));
+  A.push(B("**Sıcak yük en zor durum:** hata 7 dk'da +7.5 K'ye çıktı, komut 28 dk boyunca −%100'de doydu (soğutma ısıtmanın ~1/4'ü), sonra integral birikmesi yüzünden ~1 K altında kaldı; ±0.3 K'ye 131 dk'da dönmedi (şişe çıkarılana kadar). Soğuk yükte ısıtma doymadan 51–78 dk'da döndü. Yapay zeka/öngörülü kontrol için en belirgin iyileştirme alanı: soğutma doymasına girmeden erken tepki ve doyum sonrası alt aşımın önlenmesi."));
+  A.push(B("**Olay işaretleme işe yaradı:** tek dokunuşla ISIL/ORTAM ve otomatik kapak kayıtları tutarlı; 17.12 13:08 \"dış ortam\" işareti ve 13:11'deki şişe çıkarma, ardından gelen resetlerle karıştığı için değerlendirme dışı."));
+  A.push(IMGP("P5_genel.png", 620, 310));
+  A.push(CAP(`Şekil ${n0}. P5, 5 gün: kabin havası, ortam, Peltier komutu ve olaylar; gri alan donma (kayıt yok).`));
+  A.push(IMGP("P5_bozucular.png", 620, 217));
+  A.push(CAP(`Şekil ${n0 + 1}. Bozucu tepkileri: kapak açma (sol) ve ısıl yük (sağ).`));
+  A.push(H3("P6 – doğrulama testi"));
+  A.push(P("P6, modelin ve kontrolcünün hiç görmediği veriyi üretir; yapay zeka kontrolcüsü ileride aynı P6 ile koşulup PID ile birebir karşılaştırılacak. Varsayılan: 36 sa APRBS (P3'ten farklı sabit tohum, aynı −100…+60 % aralığı, tutma 3–40 dk) + 36 sa kapalı çevrim PID (Kp 150, Ti 600 s), ayar dizisi 22 → 32 → 17 → 27 → 37 → 24 °C, her biri 2.5 sa (P4'te kullanılmayan değerler). Toplam 72 sa."));
+  A.push(N("Parametreleri değiştirmeden başlat; ekranda \"aprbs=36 sa kapali=36 sa Kp=150 Ti=600 s\" görünmeli."));
+  A.push(N("Ağ kablosu takılı olmasın (donma sorunu çözülene kadar)."));
+  A.push(N("Kapağı açma, yük koyma: P6 bozucusuz olmalı. Akşam çıkarken ve sabah gelirken ORTAM'a bas (ortam değişiminin başlangıcı)."));
+  A.push(N("Tohum sabit olduğu için APRBS dizisi her P6'da aynı; yapay zeka kontrolcüsüyle tekrarlanan P6 aynı komut/ayar dizisini görür, yalnızca ortam koşulları farklı olur."));
+  return A;
+}
+
 // ---------------- icerik ----------------
 const C = [];
 
 C.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Edge AI İklim Kabini – Proje Defteri")] }));
 C.push(P("Deney düzeneği, yazılım, veri formatı, test günlüğü ve kararlar", { spacing: { after: 60 } }));
 C.push(P("Tez: **Derin Öğrenme Tabanlı Gömülü Sistemler ile Akıllı Ortam Atmosferi Kontrolü için Gerçek Zamanlı Uç Birim (Edge AI) Sistem Tasarımı ve Gerçekleştirilmesi** (Yüksek Lisans) ve ilişkili TÜBİTAK 1002-A önerisi."));
-C.push(P("Son güncelleme: 14.12.2026 (P4 sonuçları, P5 planı). Kaynak kod: https://github.com/Mucit23/STM32F7-Edge-AI-climate-chamber"));
+C.push(P("Son güncelleme: 19.12.2026 (P5 sonuçları, P6 planı). Kaynak kod: https://github.com/Mucit23/STM32F7-Edge-AI-climate-chamber"));
 C.push(new TableOfContents("İçindekiler", { hyperlink: true, headingStyleRange: "1-2" }));
 C.push(new Paragraph({ children: [new PageBreak()] }));
 
@@ -378,6 +419,7 @@ C.push(CAP("Şekil 4. Basamak sonu kazanç eğrisi: eski (fansız) ve yeni (iç 
 C.push(...p2Bolum((t) => H2("7.4 " + t), "P2_20261124_0938.png", 5));
 C.push(...p3Bolum((t) => H2("7.5 " + t), 8));
 C.push(...p4Bolum((t) => H2("7.6 " + t), 11));
+C.push(...p5Bolum((t) => H2("7.7 " + t), 13));
 
 // 8
 C.push(H1("8. Ölçülmüş model parametreleri"));
@@ -422,6 +464,8 @@ C.push(TABLE(["Tarih", "Karar", "Gerekçe"], [
   ["14.12", "Karşılaştırma referansı PID (Kp 150, Ti 600 s): kalıcı ±0.05 K, std 0.17 K, aşım 0.8 K, oturma ~36 dk", "P4; ON/OFF zayıf referans (tepe-tepe 3.3 K, %100 güç)"],
   ["14.12", "P5 25 °C / 5 gün, bozucu planı 7.6'daki gibi", "Oda 7–22 °C: 25 °C'de kabin hep ısıtmada"],
   ["14.12", "Olay düğmeleri (ISIL, ORTAM, DIGER) doğrudan deney ekranında; OLAY alt sayfası kaldırıldı", "P5'te tek dokunuşla işaretleme"],
+  ["17.12", "Ağ kablosu testler boyunca çıkarıldı", "Adafruit IO bağlantısından 1–3 dk sonra MCU donuyor (15.12'den beri); 39 sa P5 verisi kayıp"],
+  ["19.12", "P6 varsayılan ayarlarla, kablosuz", "Doğrulama verisi; ileride aynı P6 yapay zeka kontrolcüsüyle tekrarlanacak"],
 ], [0.9, 4.3, 4]));
 C.push(GAP());
 
@@ -435,6 +479,7 @@ C.push(TABLE(["APRBS aralığı", "Ort. kabin", "Ortam altında", "10–40 °C",
   ["−100…+50 %", "22 °C", "%48", "%94", "%4"],
 ], [2, 1.5, 1.6, 1.4, 1.4]));
 C.push(GAP());
+C.push(B("**P5 tamamlandı (19.12):** sonuçlar 7.7'de. Sıradaki P6 doğrulama (72 sa). Açık sorun: Ethernet/Adafruit IO bağlantısında MCU donması (seri çıktı, Keil call stack, AIO_ENABLE 0 denemesi); önlem olarak bağımsız watchdog önerildi."));
 C.push(B("**P4 tamamlandı (12.12):** sonuçlar 7.6'da. Sıradaki P5 bozucu testi (5 gün). İyileştirme alanı: soğutmaya geçişte aşım (tek kazanç); yapay zeka veya kazanç programlaması."));
 C.push(B("**P3 tamamlandı (05.12):** sonuçlar 7.5'te. Gerçek dağılım: 10–40 °C %86.7, 40 °C üstü %4 (benzetim %90 / %9; oda beklenenden soğuktu). Sıradaki: SD düzeltmesini yükle, P4 kapalı çevrim (7 gün); paralelde P3 ile model eğitimi."));
 C.push(B("**Kabin hava sınırlayıcısı:** ısıtmada kabin havasını ≤ 50 °C tutan ikinci sınırlayıcı önerildi; şimdilik eklenmedi (60 °C donanım için sorun değil)."));
@@ -458,7 +503,14 @@ C.push(P("CubeMX ile yeniden üretmede dikkat: \"Delete previously generated fil
 // ---------------- belge ----------------
 const RAPOR = process.argv[3];   // "--p2" -> yalnizca P2 ara raporu
 let BODY = C, BASLIK = "Edge AI İklim Kabini – Proje Defteri";
-if (RAPOR === "--p4") {
+if (RAPOR === "--p5") {
+  BASLIK = "Edge AI İklim Kabini – P5 Ara Raporu";
+  BODY = [
+    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(BASLIK)] }),
+    P("Tarih: 19.12.2026. Bu rapor proje defterinin 7.7 bölümüyle aynı içeriktedir; deney düzeneği, veri formatı ve önceki testler için proje defterine bakınız."),
+    ...p5Bolum(H1, 1),
+  ];
+} else if (RAPOR === "--p4") {
   BASLIK = "Edge AI İklim Kabini – P4 Ara Raporu";
   BODY = [
     new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(BASLIK)] }),
