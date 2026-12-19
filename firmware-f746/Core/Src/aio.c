@@ -16,12 +16,12 @@
   *
   *  Adafruit IO kurallari (ucretsiz hesap):
   *    - dakikada 30 veri noktasi; grup gonderimi feed basina 1 sayilir
- *      (20 s'de 8 deger + dakikada bir status ve sd = dakikada ~26 nokta)
+ *      (30 s'de 8 deger + 90 s'de bir status ve sd = dakikada ~18 nokta)
  *    - en fazla 10 feed: t-air, rh, t-peltier, t-wall, t-ambient, u-cmd,
  *      setpoint, safety, status, sd
   *    - dakikada 20'den fazla baglanti denemesi yasaklanir (bekleme bunu onler)
   *    - uyarilar <kullanici>/throttle, hatalar <kullanici>/errors konusuna gelir;
-  *      ikisine de abone olunur ve gelen mesaj log'a yazilir
+  *      19.12'den beri abone OLUNMUYOR (donma), Adafruit IO > Monitor'den izlenir
   ******************************************************************************
   */
 #include "aio.h"
@@ -47,8 +47,13 @@
 #ifndef AIO_PUB_PERIOD_S
 #define AIO_PUB_PERIOD_S 20
 #endif
-#if AIO_PUB_PERIOD_S < 15
-#error "AIO_PUB_PERIOD_S en az 15 olmali (ucretsiz hesap: dakikada 30 veri noktasi)"
+/* Ucretsiz hesap: dakikada 30 veri noktasi ve grup gonderiminde HER feed bir
+ * noktadir. 8 sayisal feed / 20 s = 24 + durum/sd = ~26 nokta/dk -> sinira cok
+ * yakin; P5'te (15.12) throttle/ban ("anahtar reddedildi") ve hemen ardindan
+ * donma goruldu. 30 s: 16 + ~2 = ~18 nokta/dk. netcfg.h daha kisa verse de 30. */
+#if AIO_PUB_PERIOD_S < 30
+#undef  AIO_PUB_PERIOD_S
+#define AIO_PUB_PERIOD_S 30
 #endif
 
 #define DNS_TIMEOUT_S        10U
@@ -344,11 +349,14 @@ void Aio_Task1Hz(const Aio_Data *d)
       {
         conn_event  = 0U;
         backoff_idx = 0U;
-        pub_timer   = AIO_PUB_PERIOD_S;   /* ilk veri hemen gitsin */
+        pub_timer   = AIO_PUB_PERIOD_S - 5U;   /* ilk veri 5 s sonra (yeniden baglanma patlamasi olmasin) */
         status_cnt  = STATUS_EVERY_N;
         last_status[0] = '\0';
-        mqtt_subscribe(client, topic_thr, 0U, Sub_Cb, NULL);
-        mqtt_subscribe(client, topic_err, 0U, Sub_Cb, NULL);
+        /* throttle/errors aboneligi KALDIRILDI (19.12): sunucudan cihaza hic PUBLISH
+         * gelmesin. P5'te donma, Adafruit'in uyari mesajlari geldigi donemde basladi;
+         * AIO_ENABLE 0 ile kablo takiliyken donma yok. Gelen mesaj yolu (LwIP MQTT
+         * alma + log) devre disi. Uyarilar Adafruit IO > Monitor sayfasindan izlenir. */
+        (void)Sub_Cb; (void)topic_thr; (void)topic_err;
         snprintf(line, sizeof(line), "# AG: %s MQTT baglandi (%s:%u)", NET_SERVER_NAME, AIO_HOST, (unsigned)AIO_PORT);
         Log(line);
         Go(ST_CONNECTED);

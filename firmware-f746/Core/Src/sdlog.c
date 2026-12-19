@@ -46,6 +46,7 @@ static uint8_t SD_WaitReady(void)
 uint8_t BSP_SD_ReadBlocks(uint32_t *pData, uint32_t ReadAddr, uint32_t NumOfBlocks, uint32_t Timeout)
 {
   (void)Timeout;
+  IWDG->KR = 0xAAAAU;   /* uzun SD islemleri (f_getfree FAT taramasi, satir sayma) watchdog'u tetiklemesin */
   if (HAL_SD_ReadBlocks(&hsd1, (uint8_t *)pData, ReadAddr, NumOfBlocks, SD_IO_TIMEOUT_MS) != HAL_OK) return MSD_ERROR;
   return SD_WaitReady();
 }
@@ -53,6 +54,7 @@ uint8_t BSP_SD_ReadBlocks(uint32_t *pData, uint32_t ReadAddr, uint32_t NumOfBloc
 uint8_t BSP_SD_WriteBlocks(uint32_t *pData, uint32_t WriteAddr, uint32_t NumOfBlocks, uint32_t Timeout)
 {
   (void)Timeout;
+  IWDG->KR = 0xAAAAU;
   if (HAL_SD_WriteBlocks(&hsd1, (uint8_t *)pData, WriteAddr, NumOfBlocks, SD_IO_TIMEOUT_MS) != HAL_OK) return MSD_ERROR;
   return SD_WaitReady();
 }
@@ -176,6 +178,7 @@ static uint32_t CountRecords(void)
   do
   {
     if (f_read(&logf, buf, sizeof(buf), &br) != FR_OK) break;
+    IWDG->KR = 0xAAAAU;          /* 7 MB okuma ~19 s: watchdog'u besle */
     for (UINT i = 0; i < br; i++)
     {
       if (at_line_start && buf[i] >= '0' && buf[i] <= '9') n++;

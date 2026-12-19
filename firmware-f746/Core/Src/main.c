@@ -95,6 +95,14 @@ UART_HandleTypeDef huart6;
 SDRAM_HandleTypeDef hsdram1;
 
 /* USER CODE BEGIN PV */
+/* ---------------- Bagimsiz watchdog (IWDG) ----------------
+ * LSI ~32 kHz / 64 = 500 Hz, yukleme 2000 -> ~4 s. Ana dongu her turda besler.
+ * Sistem donarsa 4 s icinde yeniden baslar; deney saat cizelgesine gore devam eder.
+ * Watchdog reseti sonrasi Adafruit IO bu acilista kapali kalir (P5: ag kaynakli
+ * donma tekrar tekrar reset dongusune sokmasin). RESET dugmesi ya da enerji
+ * kesintisi ile normal acilista tekrar acilir. */
+uint8_t  wdg_reset_cause;        /* 1: son reset watchdog'dan                 */
+uint32_t wdg_csr;                /* RCC->CSR acilistaki degeri (hata ayiklama) */
 
 /* USER CODE END PV */
 
@@ -183,7 +191,9 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-
+  wdg_csr = RCC->CSR;                                   /* reset sebebi bayraklari */
+  wdg_reset_cause = (wdg_csr & RCC_CSR_IWDGRSTF) ? 1U : 0U;
+  RCC->CSR |= RCC_CSR_RMVF;                             /* bayraklari temizle      */
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -259,10 +269,27 @@ int main(void)
   SdLog_Init();               /* SD kart TXT kaydi                         */
   rtc_ok = DS3231_GetTimeDate(&hi2c1, &rtc);
   Exp_Init(&hi2c1, &rtc, rtc_ok);   /* deney: calisan test varsa kaldigi yerden */
-  Aio_Init();                       /* Adafruit IO MQTT istemcisi (netcfg.h)    */
+  if (wdg_reset_cause)
+  {
+    printf("\r\n*** WATCHDOG RESETI: sistem donmustu, Adafruit IO bu acilista kapali ***\r\n");
+    SdLog_Comment("# SISTEM: watchdog reseti (donma), Adafruit IO bu acilista kapali");
+  }
+  else
+  {
+    Aio_Init();                     /* Adafruit IO MQTT istemcisi (netcfg.h)    */
+  }
   Screen_Init(&hi2c1);        /* dokunmatik panel + ekran durum makinesi   */
   printf("\r\n%s\r\n", SDLOG_COLUMNS);
   Draw_StartupScreen();
+
+  /* Watchdog'u baslat (debug'da durdurulunca IWDG de dursun) */
+  DBGMCU->APB1FZ |= DBGMCU_APB1_FZ_DBG_IWDG_STOP;
+  IWDG->KR  = 0xCCCCU;                 /* baslat (LSI acilir)          */
+  IWDG->KR  = 0x5555U;                 /* PR/RLR yazma izni            */
+  IWDG->PR  = 4U;                      /* /64 -> 500 Hz                */
+  IWDG->RLR = 1999U;                   /* 2000 / 500 Hz = 4 s          */
+  while (IWDG->SR != 0U) { }           /* ayarlar yazilana kadar bekle */
+  IWDG->KR  = 0xAAAAU;                 /* besle                        */
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -279,6 +306,8 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    IWDG->KR = 0xAAAAU;         /* watchdog besle (4 s icinde gelinmezse reset) */
+
     /* ---------------- Ethernet / LwIP (bloklamaz) ----------------
      * Gelen paketleri isler, LwIP zamanlayicilarini (DHCP, ARP, TCP) calistirir,
      * 100 ms'de bir kablo durumunu kontrol eder. Her dongude cagrilmali. */
