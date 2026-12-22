@@ -1,0 +1,20 @@
+import numpy as np, pandas as pd, matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt, matplotlib.dates as md
+plt.rcParams.update({'font.size':10,'axes.spines.top':False,'axes.spines.right':False,'axes.grid':True,'grid.color':'#e5e5e5','grid.linewidth':0.6})
+C1,C2,C3,TX='#257de0','#f47230','#8a8a8a','#333333'
+exec(open('load6.py').read())
+m=df.set_index('ts')[['T_air_dht','T_ambient','u_cmd','setpoint']].resample('60s').mean()
+fig,(a1,a2)=plt.subplots(2,1,figsize=(12,6),sharex=True,gridspec_kw={'height_ratios':[2,1]})
+a1.plot(m.index,m.setpoint,color=TX,lw=1.2,ls='--',label='Ayar noktası (PID)')
+a1.plot(m.index,m.T_air_dht,color=C1,lw=1,label='Kabin havası'); a1.plot(m.index,m.T_ambient,color=C3,lw=1.1,label='Ortam')
+sw=df[df.phase>=1000].ts.iloc[0]
+for a in (a1,a2): a.axvline(sw,color='#bbb',lw=1)
+a1.text(sw-pd.Timedelta(hours=18),39.5,'APRBS (36 sa)',ha='center',color=TX,fontsize=9); a1.text(sw+pd.Timedelta(hours=18),39.5,'PID (36 sa)',ha='center',color=TX,fontsize=9)
+a1.set_ylim(0,42); a1.set_ylabel('Sıcaklık (°C)'); a1.legend(loc='lower left',frameon=False,ncol=3,fontsize=9)
+a2.plot(m.index,m.u_cmd/10,color=C2,lw=0.7); a2.axhline(0,color='#999',lw=0.8); a2.set_ylabel('Peltier komutu (%)\n1 dk ortalama')
+a2.xaxis.set_major_formatter(md.DateFormatter('%d.%m %H:%M')); fig.tight_layout(); fig.savefig('P6_genel.png',dpi=150)
+v=np.load('p6_val.npy'); idx=pd.to_datetime(pd.read_csv('p6_idx.csv').iloc[:,0])
+fig,(b1,b2)=plt.subplots(2,1,figsize=(12,5.5),sharex=True,gridspec_kw={'height_ratios':[2,1]})
+b1.plot(idx,v[0],color=TX,lw=1.5,label='Ölçüm'); b1.plot(idx,v[2],color=C2,lw=1.1,label='Gri kutu, 2 durumlu (P3 ile eğitildi) – RMSE 0.84 K')
+b1.set_ylabel('Kabin havası (°C)'); b1.legend(frameon=False,loc='upper center',ncol=2,fontsize=9); b1.set_ylim(0,44)
+b2.plot(idx,v[2]-v[0],color=C2,lw=0.9); b2.axhline(0,color='#999',lw=0.8); b2.set_ylabel('Model − ölçüm (K)')
+b2.xaxis.set_major_formatter(md.DateFormatter('%d.%m %H:%M')); fig.tight_layout(); fig.savefig('P6_model_dogrulama.png',dpi=150)
