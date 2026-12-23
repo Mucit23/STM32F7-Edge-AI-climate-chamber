@@ -280,13 +280,70 @@ function p6Bolum(H, n0) {
   return A;
 }
 
+
+// ---------------- Model egitimi (defterde 7.9, ara raporda tek basina) ----------------
+function mlBolum(H, n0) {
+  const A = [];
+  A.push(H("Yapay zeka modeli eğitimi – 1. tur (22–23.12.2026)"));
+  A.push(P("Amaç: Peltier komutu ve ortam sıcaklığından kabin havası sıcaklığını tahmin eden, mikrodenetleyicide çalışabilecek bir model. Model, sonraki aşamada öngörülü kontrolcünün (MPC) iç modeli olacak. Betikler: `analysis/ml/` (JAX ile eğitim, CPU)."));
+  A.push(H3("Veri hazırlığı"));
+  A.push(B("**Kaynak:** P1–P6 SD kayıtları (1 Hz). Her test dakikalık ortalamaya indirildi (kabin τ ≈ 19 dk, ölü zaman ~1 dk; 1 dk adım yeterli ve modeli küçük tutuyor). En az 50 geçerli saniyesi olmayan ya da Peltier bağlantısı kopan dakikalar atıldı; kalan parçalar ≥ 90 dk'lık kesintisiz segmentlere bölündü."));
+  A.push(B("**Dışarıda bırakılanlar:** P3 03.12 15:20 SD hatası (25 s, kayıttaki u gerçeği yansıtmıyor), P5 17.12 10:50–13:40 donma/reset tekrarları ve P5'teki her kapak/ısıl yük olayından sonraki 150 dk (bozucular modelin girdisi değil; ilk denemede bu aralıklar 19 K'lik sahte hata üretti)."));
+  A.push(B("**Bölme (Şekil " + n0 + "):** eğitim P1, P2, P3'ün ilk 8 günü, P4 (24 563 dk); doğrulama P3'ün son 2 günü (2 881 dk) ve P5'in bozucusuz dönemleri (3 471 dk); test P6 (4 319 dk: 2 160 dk APRBS + 2 159 dk PID). Model ve hiperparametre seçimi yalnızca doğrulamaya göre yapıldı; P6 en sonda bir kez değerlendirildi."));
+  A.push(IMGP("ML_veri_bolmesi.png", 620, 147));
+  A.push(CAP(`Şekil ${n0}. Veri bölmesi: eğitim, doğrulama ve test parçaları.`));
+  A.push(H3("Model yapısı ve eğitim"));
+  A.push(B("**Girdi ve çıktı:** son 30 dakikanın her biri için [x = T_hava − T_ortam, T_ortam, u⁺, u⁻] (normlanmış; u⁺ ısıtma, u⁻ soğutma payı ayrı). Çıktı bir dakika sonraki x; T_hava = x + T_ortam. Mutlak sıcaklık yerine ortama göre fark kullanmak, ilk denemede soğuk ortamda görülen genelleme sorununu azalttı."));
+  A.push(B("**Serbest benzetim (çok adımlı) eğitimi:** 1. aşama 5 adımlık kısa tahmin (1 500 adım, öğrenme oranı 2e-3), 2. aşama modelin kendi tahminini 90 dakika boyunca girdiye geri beslediği uzun ufuklu kayıp (4 000 adım, 1e-3, kosinüs azalan; AdamW, ağırlık azaltma 1e-4, gradyan kırpma 1.0, yığın 96). Yalnızca 1 dk ileri tahminle eğitilen model uzun ufukta kayıyordu; kontrolcü 30–60 dk ileriye bakacağı için bu aşama şart."));
+  A.push(TABLE(["Model", "Yapı", "Parametre"], [
+    ["MLP", "120 → 32 → 32 → 1, tanh", "4 961"],
+    ["1D-CNN", "2 evrişim (çekirdek 5, 16 kanal, genişleme 1/2, ReLU) → 32 → 1", "10 913"],
+    ["LSTM", "durumlu, 24 gizli birim, 30 dk ısınma", "2 809"],
+    ["Hibrit", "1. derece fiziksel adım + MLP düzeltmesi 120 → 16 → 16 → 1 (Şekil " + (n0 + 1) + ")", "2 225 (+6 fiziksel)"],
+    ["Gri kutu (referans)", "1 ve 2 durumlu fiziksel model, eğitim kümesine uydurma", "6 / 8"],
+  ], [1.6, 5.2, 1.6]));
+  A.push(GAP());
+  A.push(IMGP("ML_hibrit_model.png", 620, 211));
+  A.push(CAP(`Şekil ${n0 + 1}. Hibrit model: fiziksel adım ve yapay sinir ağı (YSA) düzeltmesi toplanır; tahmin pencereye geri beslenir.`));
+  A.push(H3("Sonuçlar (her model 3 tohum ortalaması; serbest benzetim RMSE)"));
+  A.push(TABLE(["Model", "Doğrulama P3", "Doğrulama P5", "Test P6 APRBS", "P6 APRBS > 35 °C", "P6 APRBS 30 dk ileri", "Test P6 PID"], [
+    ["Gri kutu 1 durum", "1.01", "1.01", "0.94", "2.75", "0.92", "1.39"],
+    ["Gri kutu 2 durum", "1.57", "1.16", "1.02", "2.62", "—", "1.22"],
+    ["MLP", "0.37", "0.73", "0.84", "1.75", "0.71", "1.31"],
+    ["1D-CNN", "0.45", "0.79", "0.96", "1.97", "0.77", "1.51"],
+    ["LSTM", "0.35", "0.74", "1.29", "2.75", "1.04", "4.39"],
+    ["Hibrit", "0.39", "0.69", "0.76", "1.60", "0.63", "1.44"],
+  ], [1.7, 1.1, 1.1, 1.2, 1.2, 1.3, 1.1]));
+  A.push(GAP());
+  A.push(B("**Hibrit en iyi ve en küçük model:** P6 APRBS'te fiziksel modele göre −%19, 30 dk ileri tahminde −%32, 35 °C üstünde −%42. Doğrulamaya göre seçilen hibrit (tohum 2) testte 0.63 K."));
+  A.push(B("**LSTM genelleme yapamadı:** doğrulamada en iyi (P3 0.35 K), testte en kötü. P6'da ortam 6 °C'ye indi (eğitimde nadir); LSTM'nin hatası ortam soğudukça büyüdü, PID bölümünde 2–8 K. Fizik bilgisi taşımayan modeller dağılım dışı koşullarda güvenilmez; tezin önemli bulgularından."));
+  A.push(B("**Uzun serbest benzetim sınırı:** P6 PID bölümünde (36 sa) hiçbir model 2 durumlu gri kutuyu geçemedi (1.2–1.5 K); yavaş kayma birikiyor. Kontrolde model her dakika ölçümle yeniden başlatılacağı için asıl ölçüt 30 dk ileri tahmin: hibrit 0.95 K, gri kutu 1.17 K."));
+  A.push(IMGP("ML_karsilastirma.png", 620, 237));
+  A.push(CAP(`Şekil ${n0 + 2}. Model karşılaştırması (çubuk: 3 tohum ortalaması, hata çizgisi: en küçük–en büyük).`));
+  A.push(IMGP("ML_P6_iz.png", 620, 310));
+  A.push(CAP(`Şekil ${n0 + 3}. Test P6 APRBS: ölçüm ile gri kutu, LSTM ve hibrit modelin serbest benzetimi.`));
+  A.push(H3("8 bit kuantizasyon (H3)"));
+  A.push(B("Eğitim sonrası kuantizasyon benzetildi (ağırlık ve aktivasyonlar int8, simetrik). Tensör başına tek ölçek: hata %1–69 arttı (çoğunlukla %20'nin üstünde). Kanal başına ölçek (STM32Cube.AI ve TFLite varsayılanı): MLP −%6…+%17, LSTM +%0…+%5, hibrit +%17…+%20 (bir tohumda +%64). Sonuç: H3 doğru kuantizasyon yöntemiyle destekleniyor; serbest benzetimde hata biriktiği için kuantizasyon ayrıntısı önemli."));
+  A.push(B("**Karta gidecek model için karar:** hibrit modelin YSA kısmı 2 192 çarpma-toplama, float32 ağırlıklar ~8.9 kB. Cortex-M7'nin FPU'su ve 1 MB flash için bu çok küçük; kuantizasyon zorunlu değil. Kartta float32 çalıştırılacak; int8 sürüm H3 için kartta ayrıca ölçülecek."));
+  A.push(IMGP("ML_kuantizasyon.png", 620, 203));
+  A.push(CAP(`Şekil ${n0 + 4}. Kuantizasyonun doğruluğa etkisi (doğrulama, 3 tohum ortalaması).`));
+  A.push(H3("Karta aktarım için hazırlanan dosyalar"));
+  A.push(B("**Son model:** hibrit, aynı ayarlarla tüm veriyle (P1–P6) yeniden eğitildi (tohum 2: doğrulamada seçilen ayar). Test sonucu yukarıdaki ayrık eğitimden raporlandı; karta giden model daha geniş koşul aralığını (6 °C ortam) görmüş oluyor."));
+  A.push(B("`hibrit_model.h` / `hibrit_model.c`: sade C, CMSIS gerektirmez; `HM_Step()` 30×4 pencereden bir dakikalık artışı verir. Bilgisayarda Python modeliyle karşılaştırıldı: en büyük fark 3.5e-7 K."));
+  A.push(B("`hibrit_ysa.onnx`: YSA kısmı (girdi 1×120, çıktı 1×1), STM32Cube.AI için; ONNX Runtime ile doğrulandı (fark 1.7e-6). `kalibrasyon_girdileri.npy`: int8 dönüşüm için temsilî girdiler."));
+  A.push(H3("Sonraki adımlar"));
+  A.push(N("Kartta: `HM_Step()` ve STM32Cube.AI sürümünün çalışma süresi (DWT çevrim sayacı), flash/RAM; float32 ve int8 karşılaştırması (H2, H3)."));
+  A.push(N("MPC: her dakika hibrit modelle 60 dk ufukta aday komut dizileri benzetilip maliyeti en küçük olan seçilecek; önce P6 senaryosuyla benzetimde PID ile karşılaştırma, sonra kartta P6 tekrarı (H1)."));
+  return A;
+}
+
 // ---------------- icerik ----------------
 const C = [];
 
 C.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Edge AI İklim Kabini – Proje Defteri")] }));
 C.push(P("Deney düzeneği, yazılım, veri formatı, test günlüğü ve kararlar", { spacing: { after: 60 } }));
 C.push(P("Tez: **Derin Öğrenme Tabanlı Gömülü Sistemler ile Akıllı Ortam Atmosferi Kontrolü için Gerçek Zamanlı Uç Birim (Edge AI) Sistem Tasarımı ve Gerçekleştirilmesi** (Yüksek Lisans) ve ilişkili TÜBİTAK 1002-A önerisi."));
-C.push(P("Son güncelleme: 22.12.2026 (P6 sonuçları; deney programı tamamlandı). Kaynak kod: https://github.com/Mucit23/STM32F7-Edge-AI-climate-chamber"));
+C.push(P("Son güncelleme: 23.12.2026 (model eğitimi 1. tur). Kaynak kod: https://github.com/Mucit23/STM32F7-Edge-AI-climate-chamber"));
 C.push(new TableOfContents("İçindekiler", { hyperlink: true, headingStyleRange: "1-2" }));
 C.push(new Paragraph({ children: [new PageBreak()] }));
 
@@ -463,6 +520,7 @@ C.push(...p3Bolum((t) => H2("7.5 " + t), 8));
 C.push(...p4Bolum((t) => H2("7.6 " + t), 11));
 C.push(...p5Bolum((t) => H2("7.7 " + t), 13));
 C.push(...p6Bolum((t) => H2("7.8 " + t), 15));
+C.push(...mlBolum((t) => H2("7.9 " + t), 17));
 
 // 8
 C.push(H1("8. Ölçülmüş model parametreleri"));
@@ -511,6 +569,9 @@ C.push(TABLE(["Tarih", "Karar", "Gerekçe"], [
   ["19.12", "Ağ donması önlemi: throttle/errors aboneliği kaldırıldı, gönderim ≥ 30 s (~18 nokta/dk), IWDG watchdog ~4 s; watchdog resetinden sonra AIO o açılışta kapalı", "AIO_ENABLE 0 ile kablo takılıyken donma yok → sorun MQTT tarafı; gönderim hızı sınıra yakındı (~26/30 nokta/dk)"],
   ["19.12", "P6 varsayılan ayarlarla, kablo takılı (düzeltme sonrası)", "Doğrulama verisi; ileride aynı P6 yapay zeka kontrolcüsüyle tekrarlanacak"],
   ["22.12", "Model test seti P6 APRBS; hedef 2 durumlu gri kutu RMSE 0.84 K'nin altı", "P6 ortam 6–20 °C, P3 kapsamı dışında; genelleme testi"],
+  ["23.12", "Veri bölmesi: eğitim P1–P4, doğrulama P3 son 2 gün + P5 bozucusuz, test P6; P5 olay aralıkları dışarıda", "P5 bozucuları model girdisi değil (19 K sahte hata)"],
+  ["23.12", "Girdi olarak T_hava − T_ortam farkı; serbest benzetim (90 dk) eğitimi", "Mutlak sıcaklıkla eğitilen MLP soğuk ortamda kötüleşti; 1 dk eğitimi uzun ufukta kayıyordu"],
+  ["23.12", "Model: hibrit (1. derece fiziksel adım + MLP 120–16–16–1); karta float32", "P6 testinde en iyi (0.76 K, 30 dk 0.63 K), en küçük (2 225 parametre); LSTM dağılım dışında başarısız"],
   ["22.12", "Kontrolcü referansı P6 PID: ısıtma aşım 0.37 K / oturma 9 dk, soğutma 1.03 K / 24 dk, kalıcı std 0.05 K", "Yapay zeka kontrolcüsü aynı P6 ile karşılaştırılacak"],
 ], [0.9, 4.3, 4]));
 C.push(GAP());
@@ -525,6 +586,7 @@ C.push(TABLE(["APRBS aralığı", "Ort. kabin", "Ortam altında", "10–40 °C",
   ["−100…+50 %", "22 °C", "%48", "%94", "%4"],
 ], [2, 1.5, 1.6, 1.4, 1.4]));
 C.push(GAP());
+C.push(B("**Model eğitimi 1. tur (23.12):** sonuçlar 7.9'da. Hibrit model seçildi; C ve ONNX dosyaları hazır. Sıradaki: kartta süre/bellek ölçümü (H2, H3), ardından MPC benzetimi ve kartta P6 tekrarı (H1)."));
 C.push(B("**P6 tamamlandı (22.12):** sonuçlar 7.8'de. Deney programı (P1–P6) bitti; ağ donması düzeltmesi 72 sa sahada doğrulandı. Sıradaki: yapay zeka modeli (eğitim P3, test P6), ardından STM32F746'ya taşıma ve kontrol."));
 C.push(B("**P5 tamamlandı (19.12):** sonuçlar 7.7'de. Sıradaki P6 doğrulama (72 sa). Açık sorun: Ethernet/Adafruit IO bağlantısında MCU donması (seri çıktı, Keil call stack, AIO_ENABLE 0 denemesi); önlem olarak bağımsız watchdog önerildi."));
 C.push(B("**P4 tamamlandı (12.12):** sonuçlar 7.6'da. Sıradaki P5 bozucu testi (5 gün). İyileştirme alanı: soğutmaya geçişte aşım (tek kazanç); yapay zeka veya kazanç programlaması."));
@@ -550,7 +612,14 @@ C.push(P("CubeMX ile yeniden üretmede dikkat: \"Delete previously generated fil
 // ---------------- belge ----------------
 const RAPOR = process.argv[3];   // "--p2" -> yalnizca P2 ara raporu
 let BODY = C, BASLIK = "Edge AI İklim Kabini – Proje Defteri";
-if (RAPOR === "--p6") {
+if (RAPOR === "--ml") {
+  BASLIK = "Edge AI İklim Kabini – Model Eğitimi Ara Raporu";
+  BODY = [
+    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(BASLIK)] }),
+    P("Tarih: 23.12.2026. Bu rapor proje defterinin 7.9 bölümüyle aynı içeriktedir; deney düzeneği, veri formatı ve testler (P1–P6) için proje defterine bakınız."),
+    ...mlBolum(H1, 1),
+  ];
+} else if (RAPOR === "--p6") {
   BASLIK = "Edge AI İklim Kabini – P6 Ara Raporu";
   BODY = [
     new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(BASLIK)] }),
