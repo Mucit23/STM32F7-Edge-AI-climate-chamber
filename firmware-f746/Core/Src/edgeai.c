@@ -12,7 +12,8 @@
 #include "logctrl.h"
 
 /* ---------------- Keil'de izlenebilen degiskenler ---------------- */
-uint32_t ea_bench[3][3][2];              /* acilis sure olcumu [cevrim]            */
+uint32_t ea_bench[3][2][2];              /* acilis sure olcumu [cevrim]            */
+uint8_t  ea_init_step;                   /* acilista hangi adimda (takilirsa Keil'de bakilir) */
 float    ea_selftest_err_f32;            /* oz-test maks |kart - PC| [K]           */
 float    ea_selftest_err_q8;
 uint8_t  ea_selftest_ram_ok;             /* Flash ve RAM kopyasi ayni sonucu verdi */
@@ -38,7 +39,8 @@ float    ea_p1f, ea_p1q;                 /* bir sonraki dakika icin 1 adim tahmi
 /* Son dakikanin kaydi */
 uint8_t  ea_row_ready;                   /* bu saniyenin satirina alan yazilacak   */
 float    ea_x_meas;
-float    ea_log_p1f, ea_log_p1q, ea_log_frf, ea_log_frq;   /* NAN = yok      */
+float    ea_log_p1f, ea_log_p1q, ea_log_frf, ea_log_frq;
+uint8_t  ea_log_meas_ok, ea_log_p1_ok, ea_log_fr_ok;  /* 0: alan bos yazilir */
 uint16_t ea_log_age;
 uint32_t ea_cyc_f32, ea_cyc_q8;          /* bu dakikadaki adim suresi [cevrim]     */
 
@@ -91,11 +93,12 @@ static uint32_t Bench(uint8_t fn, uint8_t where)
   return sum / EA_BENCH_N;
 }
 
-/* x [K] -> "12.345" (bin de bir), NAN -> "" */
-static int FmtMilli(char *b, size_t n, float v)
+/* x [K] -> "12.345" (bin de bir), ok = 0 ise bos alan.
+ * (NaN kullanilmaz: projede hizli kayan nokta secenegi acik, isnan guvenilmez) */
+static int FmtMilli(char *b, size_t n, float v, uint8_t ok)
 {
   long m;
-  if (isnan(v)) { if (n) b[0] = '\0'; return 0; }
+  if (!ok) { if (n) b[0] = '\0'; return 0; }
   m = lrintf(v * 1000.0f);
   return snprintf(b, n, "%s%ld.%03ld", (m < 0) ? "-" : "", (m < 0 ? -m : m) / 1000L, (m < 0 ? -m : m) % 1000L);
 }
@@ -110,6 +113,8 @@ void EA_Init(void)
   DWT_Start();
 
   /* Oz-test: kartin sonucu PC'de hesaplanan sonucla ayni mi? */
+  ea_init_step = 1U;
+  printf("EA: oz-test...\r\n");
   ea_selftest_err_f32 = 0.0f;
   ea_selftest_err_q8  = 0.0f;
   ea_selftest_ram_ok  = 1U;
@@ -124,22 +129,26 @@ void EA_Init(void)
     if (HM_Step(HM_RAM, pen) != df || HM8_Step(HM_RAM, pen) != dq) ea_selftest_ram_ok = 0U;
   }
 
-  /* Sure olcumu: kesmeler kapali (SysTick araya girmesin) */
-  __disable_irq();
-  for (uint8_t c = 0; c < 3U; c++)
+#if EA_BENCH_ENABLE
+  /* Sure olcumu: kesmeler kapali (SysTick araya girmesin).
+   * Veri onbellegi (D-cache) olculmez: Ethernet/SD DMA tamponlariyla tutarlilik
+   * icin MPU ayari gerekir; acip kapatmak bu yazilimda guvenli degil. */
+  for (uint8_t c = 0; c < 2U; c++)
   {
-    if (c == 0U) { SCB_DisableDCache(); SCB_DisableICache(); }
-    if (c == 1U) { SCB_EnableICache(); }
-    if (c == 2U) { SCB_EnableDCache(); }
+    ea_init_step = (uint8_t)(2U + c);
+    printf("EA: sure olcumu, %s...\r\n", c ? "I-cache acik" : "onbellek kapali");
+    if (c == 1U) SCB_EnableICache();
+    __disable_irq();
     for (uint8_t f = 0; f < 3U; f++)
     {
       ea_bench[f][c][HM_FLASH] = Bench(f, HM_FLASH);
       ea_bench[f][c][HM_RAM]   = Bench(f, HM_RAM);
     }
+    if (primask == 0U) __enable_irq();
   }
-  SCB_DisableDCache();                   /* yazilimin geri kalani eskisi gibi */
-  SCB_DisableICache();                   /* onbelleksiz calisir (P1-P6 ile ayni) */
-  if (primask == 0U) __enable_irq();
+  SCB_DisableICache();                   /* yazilimin geri kalani eskisi gibi onbelleksiz */
+#endif
+  ea_init_step = 4U;
 
   /* SD dosyasinin basina yazilacak bilgi satirlari (en fazla ~100 karakter) */
   snprintf(ea_hdr[0], sizeof(ea_hdr[0]),
@@ -152,13 +161,13 @@ void EA_Init(void)
     for (int f = 0; f < 3; f++)
     {
       snprintf(ea_hdr[1 + f], sizeof(ea_hdr[0]),
-               "# EA CYC %s F=%lu/%lu/%lu R=%lu/%lu/%lu", ad[f],
-               (unsigned long)ea_bench[f][0][0], (unsigned long)ea_bench[f][1][0], (unsigned long)ea_bench[f][2][0],
-               (unsigned long)ea_bench[f][0][1], (unsigned long)ea_bench[f][1][1], (unsigned long)ea_bench[f][2][1]);
+               "# EA CYC %s Flash nc/ic=%lu/%lu RAM nc/ic=%lu/%lu", ad[f],
+               (unsigned long)ea_bench[f][0][0], (unsigned long)ea_bench[f][1][0],
+               (unsigned long)ea_bench[f][0][1], (unsigned long)ea_bench[f][1][1]);
     }
   }
   snprintf(ea_hdr[4], sizeof(ea_hdr[0]),
-           "# EA CYC=cevrim/cagri @%luMHz F/R=Flash/RAM nc/ic/idc onbellek; xfr %u dk'da bir yeniden",
+           "# EA CYC=cevrim/cagri @%luMHz nc=onbellek kapali ic=I-cache; xfr %u dk'da bir yeniden",
            (unsigned long)(SystemCoreClock / 1000000U), (unsigned)EA_FR_RESET_MIN);
 }
 
@@ -193,15 +202,17 @@ static void MinuteDone(uint8_t valid, float x, float amb, float u)
   uint32_t t0;
 
   ea_row_ready = 1U;
-  ea_log_p1f = ea_log_p1q = ea_log_frf = ea_log_frq = NAN;
+  ea_log_p1f = ea_log_p1q = ea_log_frf = ea_log_frq = 0.0f;
+  ea_log_meas_ok = ea_log_p1_ok = ea_log_fr_ok = 0U;
   ea_log_age = 0U;
   ea_cyc_f32 = ea_cyc_q8 = 0U;
-  ea_x_meas = NAN;
+  ea_x_meas = 0.0f;
   if (!valid) { ResetWindows(); return; }
 
   ea_x_meas = x;
-  if (ea_p1_ok)     { ea_log_p1f = ea_p1f;   ea_log_p1q = ea_p1q; }
-  if (ea_fr_active) { ea_log_frf = ea_fr_xf; ea_log_frq = ea_fr_xq; ea_log_age = ea_fr_age; }
+  ea_log_meas_ok = 1U;
+  if (ea_p1_ok)     { ea_log_p1f = ea_p1f;   ea_log_p1q = ea_p1q; ea_log_p1_ok = 1U; }
+  if (ea_fr_active) { ea_log_frf = ea_fr_xf; ea_log_frq = ea_fr_xq; ea_log_age = ea_fr_age; ea_log_fr_ok = 1U; }
 
   row[0] = x / 10.0f;
   row[1] = (amb - 15.0f) / 5.0f;
@@ -308,11 +319,11 @@ void EA_Fields(char *buf, size_t n)
     snprintf(buf, n, ",,,,,,,,");
     return;
   }
-  FmtMilli(a, sizeof(a), ea_x_meas);
-  FmtMilli(b, sizeof(b), ea_log_p1f);
-  FmtMilli(c, sizeof(c), ea_log_p1q);
-  FmtMilli(d, sizeof(d), ea_log_frf);
-  FmtMilli(e, sizeof(e), ea_log_frq);
+  FmtMilli(a, sizeof(a), ea_x_meas,  ea_log_meas_ok);
+  FmtMilli(b, sizeof(b), ea_log_p1f, ea_log_p1_ok);
+  FmtMilli(c, sizeof(c), ea_log_p1q, ea_log_p1_ok);
+  FmtMilli(d, sizeof(d), ea_log_frf, ea_log_fr_ok);
+  FmtMilli(e, sizeof(e), ea_log_frq, ea_log_fr_ok);
   snprintf(buf, n, ",%s,%s,%s,%s,%s,%u,%lu,%lu", a, b, c, d, e, (unsigned)ea_log_age,
            (unsigned long)ea_cyc_f32, (unsigned long)ea_cyc_q8);
 }

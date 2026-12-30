@@ -353,10 +353,10 @@ function kartBolum(H, n0) {
   ], [2.4, 6.6]));
   A.push(GAP());
   A.push(H3("Açılış ölçümü"));
-  A.push(B("`EA_Init()` SystemClock_Config'den hemen sonra, Ethernet ve SD DMA başlamadan çağrılır. Kesmeler kapalı, her ölçüm 20 tekrar ortalaması."));
+  A.push(B("`EA_Init()` Debug_UART_Init'ten sonra, LCD'den önce çağrılır; adımlar seri porta yazılır (`ea_init_step`). Kesmeler kapalı, her ölçüm 20 tekrar ortalaması. İlk sürüm SystemClock_Config'den hemen sonra D-cache'i de açıp kapatıyordu: kart açılışta takıldı (LCD beyaz). D-cache ölçümü kaldırıldı (DMA tamponları için MPU ayarı gerekir); `EA_BENCH_ENABLE 0` ile ölçüm tamamen kapatılabilir."));
   A.push(B("Ölçülen işlevler: float32 adım, int8 adım, 30 adımlık float32 tahmin (MPC'de bir aday dizinin denenmesi)."));
-  A.push(B("Yapılandırmalar: önbellek kapalı / yalnız I-cache / I+D-cache × ağırlık Flash / RAM. Ölçüm sonunda önbellekler kapatılır (P1–P6'daki yapılandırma; ART ve önbellek projede kapalıydı)."));
-  A.push(B("Sonuç seri porta ve her kayıt dosyasının başına `# EA ...` satırları olarak yazılır (`# EA CYC f32 F=nc/ic/idc R=nc/ic/idc` biçiminde, birim çevrim, 216 MHz)."));
+  A.push(B("Yapılandırmalar: önbellek kapalı / yalnız I-cache × ağırlık Flash / RAM. Ölçüm sonunda I-cache kapatılır (P1–P6'daki yapılandırma; ART ve önbellek projede kapalı)."));
+  A.push(B("Sonuç seri porta ve her kayıt dosyasının başına `# EA ...` satırları olarak yazılır (`# EA CYC f32 Flash nc/ic=… RAM nc/ic=…`, birim çevrim, 216 MHz)."));
   A.push(H3("Gölge mod ve yeni SD sütunları"));
   A.push(P("1 Hz örnekler, eğitimdeki veri hazırlamayla aynı şekilde dakikalık ortalamaya indirilir (en az 50 geçerli örnek, Peltier bağlantısı kesintisiz, ardışık dakika). Model Peltier'e karışmaz. Her dakikanın ilk saniyesindeki satıra 8 sütun eklenir (diğer satırlarda boş):"));
   A.push(TABLE(["Sütun", "Anlam"], [
@@ -370,7 +370,20 @@ function kartBolum(H, n0) {
   A.push(H3("Bilgisayarda yapılan doğrulama"));
   A.push(B("edgeai.c ve hibrit_model.c, donanım fonksiyonları taklit edilerek PC'de derlendi. Öz-test: float32 en büyük fark 2.3e-7 K, int8 5.2e-8 K; Flash ve RAM kopyası aynı sonucu veriyor."));
   A.push(B("P6 kaydının (259 199 satır) 1 Hz verisi bu koddan geçirildi: 4319 dakika satırı. 1 adım RMSE float32 0.081 K, int8 0.083 K; serbest çalışma (6 sa'de bir yeniden başlatma) float32 0.57 K, int8 0.67 K. Son model P6'yı eğitimde gördüğü için bu bir test sonucu değil, kart mantığının doğrulamasıdır. int8'in serbest çalışmada ~%17 büyük hatası, benzetimdeki kanal başına kuantizasyon sonucuyla uyumlu."));
-  A.push(B("Keil (ArmClang) derlemesi ve karttaki süreler henüz yok: kullanıcı derleyip yükleyecek."));
+  A.push(B("Keil derlemesi: 0 hata. Hızlı kayan nokta seçeneği açık olduğu için NaN kullanımı uyarı verdi; boş alanlar için NaN yerine geçerlilik bayrakları kullanıldı."));
+  A.push(H3("Kartta ölçülen sonuçlar (30.12.2026)"));
+  A.push(P("Bellek (Test.map): program 215 kB Flash (%21), 72 kB RAM (%22); hibrit_model.o 19.0 kB Flash + 11.0 kB RAM (9.9 kB'ı ölçüm için RAM kopyası), edgeai.o 9.7 kB Flash + 2.1 kB RAM. Öz-test: float32 en büyük fark 3e-7 K, int8 1e-7 K, ram=1."));
+  A.push(TABLE(["İşlem", "Ağırlık", "Önbellek kapalı", "I-cache açık"], [
+    ["float32 adım", "Flash", "61 475 çevrim (285 µs)", "54 778 (254 µs)"],
+    ["float32 adım", "RAM", "34 460 (160 µs)", "28 234 (131 µs)"],
+    ["int8 adım", "Flash", "63 991 (296 µs)", "42 718 (198 µs)"],
+    ["int8 adım", "RAM", "45 602 (211 µs)", "21 869 (101 µs)"],
+    ["30 adımlık tahmin", "Flash", "1 853 652 (8.58 ms)", "1 654 944 (7.66 ms)"],
+    ["30 adımlık tahmin", "RAM", "1 043 381 (4.83 ms)", "856 781 (3.97 ms)"],
+  ], [2.4, 1.2, 2.7, 2.7]));
+  A.push(GAP());
+  A.push(B("**H2 destekleniyor:** en yavaş yapılandırmada adım 285 µs (1 dk periyodun milyonda ~5'i). 50 aday × 30 adımlık bir MPC dakikada 0.43 s (en kötü) / 0.20 s (en iyi)."));
+  A.push(B("RAM'deki ağırlıklar float32'yi 1.8 kat hızlandırıyor (Flash 7 bekleme durumu, ART kapalı). I-cache float32'de %11–18, int8'de %33–52 kazanç. Önbellek kapalıyken int8 float32'den hızlı değil (nicemleme/ölçekleme yükü); RAM + I-cache'te int8 101 µs, float32 131 µs."));
   A.push(H3("Sonraki adımlar"));
   A.push(N("Keil'de derle, karta yükle, açılış raporunu (seri port) kaydet; Test.map'ten Flash/RAM kullanımı."));
   A.push(N("P6'yı yeniden başlat (3 gün): karttaki float32/int8 tahmin doğruluğu, çalışma sırasında adım süreleri ve modelin görmediği yeni bir test kaydı."));

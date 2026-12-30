@@ -210,9 +210,7 @@ int main(void)
   SystemClock_Config();
 
   /* USER CODE BEGIN SysInit */
-  /* Hibrit model oz-testi ve sure olcumu (DWT). Ethernet/SD DMA baslamadan once
-   * yapilir; onbellekler olcum icin acilip sonra yine kapatilir. */
-  EA_Init();
+
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
@@ -231,6 +229,7 @@ int main(void)
    * yeterli. HAL_SD_Init f_mount sirasinda cagrildigi icin burada ayarlamak yeterli. */
   hsd1.Init.ClockDiv = 2U;
   Debug_UART_Init();          /* printf -> USART1 (ST-LINK sanal COM) */
+  EA_Init();                  /* hibrit model: oz-test + sure olcumu (DWT), ~1-2 s */
   EA_PrintReport();           /* acilis olcum sonuclari seri porta     */
   Door_Init();                /* D7 kapak anahtari: giris + pull-up  */
   Peltier_Init(&huart6);      /* USART6 -> Peltier surucu karti       */
