@@ -337,13 +337,54 @@ function mlBolum(H, n0) {
   return A;
 }
 
+
+// ---------------- Kart uzeri model testi (defterde 7.10, ara raporda tek basina) ----------------
+function kartBolum(H, n0) {
+  const A = [];
+  A.push(H("Kart üzerinde model testi yazılımı (H2/H3) – 30.12.2026"));
+  A.push(P("Amaç: hibrit modelin STM32F746 üzerinde çalışma süresini, bellek ihtiyacını ve int8 kuantizasyonun karttaki etkisini ölçmek; modeli gerçek verilerle \"gölge modda\" (kontrole karışmadan) sınamak. Değişiklik öncesi proje kaynakları yedeklendi: `Software/Yedekler/STM32F7_Proje_P6_yedek_20261230.zip` (Core, FATFS, LWIP, Utilities, Keil proje dosyaları, .ioc, Drivers/BSP altındaki kendi sürücüler; HAL/CMSIS ve derleme çıktıları hariç)."));
+  A.push(H3("Eklenen dosyalar"));
+  A.push(TABLE(["Dosya", "Görev"], [
+    ["hibrit_model.c / .h", "Modelin float32 (`HM_Step`) ve int8 (`HM8_Step`) sürümü; ağırlıklar Flash'ta, `HM_InitRam` ile RAM kopyası"],
+    ["hibrit_model_w.h", "float32 ağırlıklar ve fiziksel parametreler (export.py, son model, tohum 2)"],
+    ["hibrit_model_q8_w.h", "int8 ağırlıklar, kanal başına ölçek (export_q8.py): 2192 B ağırlık + 264 B ölçek/eşik"],
+    ["ea_testvec.h", "Öz-test: 8 pencere ve PC'de hesaplanan beklenen sonuçlar"],
+    ["edgeai.c / .h", "Açılışta öz-test ve süre ölçümü (DWT), çalışırken 1 dk ortalama + gölge mod tahmin, SD sütunları"],
+  ], [2.4, 6.6]));
+  A.push(GAP());
+  A.push(H3("Açılış ölçümü"));
+  A.push(B("`EA_Init()` SystemClock_Config'den hemen sonra, Ethernet ve SD DMA başlamadan çağrılır. Kesmeler kapalı, her ölçüm 20 tekrar ortalaması."));
+  A.push(B("Ölçülen işlevler: float32 adım, int8 adım, 30 adımlık float32 tahmin (MPC'de bir aday dizinin denenmesi)."));
+  A.push(B("Yapılandırmalar: önbellek kapalı / yalnız I-cache / I+D-cache × ağırlık Flash / RAM. Ölçüm sonunda önbellekler kapatılır (P1–P6'daki yapılandırma; ART ve önbellek projede kapalıydı)."));
+  A.push(B("Sonuç seri porta ve her kayıt dosyasının başına `# EA ...` satırları olarak yazılır (`# EA CYC f32 F=nc/ic/idc R=nc/ic/idc` biçiminde, birim çevrim, 216 MHz)."));
+  A.push(H3("Gölge mod ve yeni SD sütunları"));
+  A.push(P("1 Hz örnekler, eğitimdeki veri hazırlamayla aynı şekilde dakikalık ortalamaya indirilir (en az 50 geçerli örnek, Peltier bağlantısı kesintisiz, ardışık dakika). Model Peltier'e karışmaz. Her dakikanın ilk saniyesindeki satıra 8 sütun eklenir (diğer satırlarda boş):"));
+  A.push(TABLE(["Sütun", "Anlam"], [
+    ["x_meas", "Biten dakikanın ortalaması T_air − T_ambient [K]"],
+    ["x1_f32, x1_q8", "Bu dakika için bir önceki dakikada yapılmış 1 adım tahmini (ölçülen 30 dk pencereden)"],
+    ["xfr_f32, xfr_q8", "Serbest çalışma tahmini (model kendi tahminini geri besler; 360 dk'da bir ölçümle yeniden başlar)"],
+    ["fr_age", "Serbest çalışmanın başlangıcından beri geçen dk"],
+    ["cyc_f32, cyc_q8", "Bu dakikadaki adım süresi, çevrim (kesmeler açık, ağırlıklar Flash, önbellek kapalı)"],
+  ], [2.2, 6.8]));
+  A.push(GAP());
+  A.push(H3("Bilgisayarda yapılan doğrulama"));
+  A.push(B("edgeai.c ve hibrit_model.c, donanım fonksiyonları taklit edilerek PC'de derlendi. Öz-test: float32 en büyük fark 2.3e-7 K, int8 5.2e-8 K; Flash ve RAM kopyası aynı sonucu veriyor."));
+  A.push(B("P6 kaydının (259 199 satır) 1 Hz verisi bu koddan geçirildi: 4319 dakika satırı. 1 adım RMSE float32 0.081 K, int8 0.083 K; serbest çalışma (6 sa'de bir yeniden başlatma) float32 0.57 K, int8 0.67 K. Son model P6'yı eğitimde gördüğü için bu bir test sonucu değil, kart mantığının doğrulamasıdır. int8'in serbest çalışmada ~%17 büyük hatası, benzetimdeki kanal başına kuantizasyon sonucuyla uyumlu."));
+  A.push(B("Keil (ArmClang) derlemesi ve karttaki süreler henüz yok: kullanıcı derleyip yükleyecek."));
+  A.push(H3("Sonraki adımlar"));
+  A.push(N("Keil'de derle, karta yükle, açılış raporunu (seri port) kaydet; Test.map'ten Flash/RAM kullanımı."));
+  A.push(N("P6'yı yeniden başlat (3 gün): karttaki float32/int8 tahmin doğruluğu, çalışma sırasında adım süreleri ve modelin görmediği yeni bir test kaydı."));
+  A.push(N("Paralelde: hibrit modelle MPC benzetimi ve PID karşılaştırması (H1)."));
+  return A;
+}
+
 // ---------------- icerik ----------------
 const C = [];
 
 C.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Edge AI İklim Kabini – Proje Defteri")] }));
 C.push(P("Deney düzeneği, yazılım, veri formatı, test günlüğü ve kararlar", { spacing: { after: 60 } }));
 C.push(P("Tez: **Derin Öğrenme Tabanlı Gömülü Sistemler ile Akıllı Ortam Atmosferi Kontrolü için Gerçek Zamanlı Uç Birim (Edge AI) Sistem Tasarımı ve Gerçekleştirilmesi** (Yüksek Lisans) ve ilişkili TÜBİTAK 1002-A önerisi."));
-C.push(P("Son güncelleme: 23.12.2026 (model eğitimi 1. tur). Kaynak kod: https://github.com/Mucit23/STM32F7-Edge-AI-climate-chamber"));
+C.push(P("Son güncelleme: 30.12.2026 (kart üzerinde model testi yazılımı). Kaynak kod: https://github.com/Mucit23/STM32F7-Edge-AI-climate-chamber"));
 C.push(new TableOfContents("İçindekiler", { hyperlink: true, headingStyleRange: "1-2" }));
 C.push(new Paragraph({ children: [new PageBreak()] }));
 
@@ -401,6 +442,7 @@ C.push(TABLE(["Dosya", "Görev"], [
   ["ui.c, screen.c, touch.c", "LCD çizimi, dokunmatik ekran durum makinesi, menüler, ekran ışığı zaman aşımı"],
   ["net.c, aio.c", "Ağ durumu (kablo, DHCP), Adafruit IO MQTT istemcisi"],
   ["peltier.c", "Peltier sürücü kartıyla haberleşme"],
+  ["edgeai.c, hibrit_model.c", "Hibrit model (float32 ve int8), açılış öz-testi ve süre ölçümü, gölge mod tahmin kaydı (30.12.2026, Bölüm 7.10)"],
 ], [2, 7]));
 C.push(GAP());
 C.push(H2("3.2 Önemli mekanizmalar"));
@@ -435,6 +477,7 @@ C.push(TABLE(["Sütun", "Birim", "Anlamı"], [
   ["v_bus", "—", "Ayrılmış (besleme gerilimi), şu an boş"],
   ["u_req", "−1000…+1000", "Deneyin istediği komut (19.11'den itibaren); deney yokken boş"],
   ["door", "0/1", "Kapak durumu her saniye (21.11'den itibaren)"],
+  ["x_meas … cyc_q8", "—", "30.12.2026'dan itibaren: gölge mod model sütunları (8 sütun, yalnızca dakika satırında dolu; Bölüm 7.10)"],
 ], [2.1, 1.8, 5.5]));
 C.push(GAP());
 C.push(P("Sütunlar sürüm içinde sona eklenerek genişledi; eski dosyalarda son sütunlar yoktur. Analizde sütunlar başlık satırındaki adlarla okunur (`analysis/plot_run.py`)."));
@@ -521,6 +564,7 @@ C.push(...p4Bolum((t) => H2("7.6 " + t), 11));
 C.push(...p5Bolum((t) => H2("7.7 " + t), 13));
 C.push(...p6Bolum((t) => H2("7.8 " + t), 15));
 C.push(...mlBolum((t) => H2("7.9 " + t), 17));
+C.push(...kartBolum((t) => H2("7.10 " + t), 22));
 
 // 8
 C.push(H1("8. Ölçülmüş model parametreleri"));
@@ -612,7 +656,14 @@ C.push(P("CubeMX ile yeniden üretmede dikkat: \"Delete previously generated fil
 // ---------------- belge ----------------
 const RAPOR = process.argv[3];   // "--p2" -> yalnizca P2 ara raporu
 let BODY = C, BASLIK = "Edge AI İklim Kabini – Proje Defteri";
-if (RAPOR === "--ml") {
+if (RAPOR === "--kart") {
+  BASLIK = "Edge AI İklim Kabini – Kart Üzerinde Model Testi Ara Raporu";
+  BODY = [
+    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(BASLIK)] }),
+    P("Tarih: 30.12.2026. Bu rapor proje defterinin 7.10 bölümüyle aynı içeriktedir; model eğitimi için 7.9'a bakınız."),
+    ...kartBolum(H1, 1),
+  ];
+} else if (RAPOR === "--ml") {
   BASLIK = "Edge AI İklim Kabini – Model Eğitimi Ara Raporu";
   BODY = [
     new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(BASLIK)] }),

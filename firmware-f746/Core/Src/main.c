@@ -38,6 +38,7 @@
 #include "lwip/sio.h"
 #include "net.h"
 #include "aio.h"
+#include "edgeai.h"           /* hibrit model: oz-test, sure olcumu, golge mod */
 #include "fatfs_platform.h"
 #include <string.h>
 #include <stdio.h>
@@ -209,7 +210,9 @@ int main(void)
   SystemClock_Config();
 
   /* USER CODE BEGIN SysInit */
-
+  /* Hibrit model oz-testi ve sure olcumu (DWT). Ethernet/SD DMA baslamadan once
+   * yapilir; onbellekler olcum icin acilip sonra yine kapatilir. */
+  EA_Init();
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
@@ -228,6 +231,7 @@ int main(void)
    * yeterli. HAL_SD_Init f_mount sirasinda cagrildigi icin burada ayarlamak yeterli. */
   hsd1.Init.ClockDiv = 2U;
   Debug_UART_Init();          /* printf -> USART1 (ST-LINK sanal COM) */
+  EA_PrintReport();           /* acilis olcum sonuclari seri porta     */
   Door_Init();                /* D7 kapak anahtari: giris + pull-up  */
   Peltier_Init(&huart6);      /* USART6 -> Peltier surucu karti       */
 
@@ -390,6 +394,18 @@ int main(void)
         w_safety = es->safety;
       }
 
+      /* ---------------- Edge AI golge mod: 1 dk ortalama + model tahmini ---------------- */
+      {
+        EA_Inputs ea;
+        ea.air_valid = (hdht22.valid && hdht22.last_status == DHT22_OK) ? 1U : 0U;
+        ea.air_x10   = hdht22.temperature_x10;
+        ea.amb_valid = (hds_ambient.status == DS18B20_OK) ? 1U : 0U;
+        ea.amb_x100  = hds_ambient.temperature_x100;
+        ea.u_cmd     = Peltier_GetCommand();
+        ea.pel_ok    = Peltier_IsLinkOk();
+        EA_Task1Hz(&ea, &rtc, rtc_ok);
+      }
+
       Net_Task1Hz();            /* kablo / IP / sunucu durumu, degisince log */
       {
         Aio_Data ad;
@@ -418,7 +434,7 @@ int main(void)
       if (hds_wall.status     == DS18B20_OK) Fmt_Fixed(tWall, sizeof(tWall), hds_wall.temperature_x100,     100);
       if (hds_ambient.status  == DS18B20_OK) Fmt_Fixed(tAmb,  sizeof(tAmb),  hds_ambient.temperature_x100,  100);
       {
-        char line[160], sp[12], ureq[8];
+        char line[256], sp[12], ureq[8];
         const Exp_Status *es = Exp_GetStatus();
         uint8_t exp_on = (es->state == EXP_RUNNING || es->state == EXP_PAUSED) ? 1U : 0U;
         sp[0] = '\0';
@@ -431,6 +447,7 @@ int main(void)
                  Peltier_GetCommand(), (unsigned)Peltier_IsLinkOk(),
                  exp_on ? (unsigned)es->proc : 0U, exp_on ? (unsigned)es->phase : 0U, sp,
                  (unsigned)Exp_TakeEvent(), exp_on ? (unsigned)es->safety : 0U, ureq, (unsigned)door_open);
+        EA_Fields(line + strlen(line), sizeof(line) - strlen(line));   /* model sutunlari */
         printf("%s\r\n", line);
         if (LogCtrl_IsActive())
         {

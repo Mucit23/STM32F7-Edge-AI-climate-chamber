@@ -37,7 +37,8 @@
 #define SDLOG_FREE_EVERY     600U     /* kac satirda bir bos alan guncellensin       */
 
 /* Dosyanin basina yazilan sutun basligi (main.c'deki satir bicimiyle ayni) */
-#define SDLOG_COLUMNS  "date,time,uptime_s,T_air_dht,RH_dht,T_heatsink,T_wall,T_ambient,u_cmd,peltier_ok,proc,phase,setpoint,event,safety,v_bus,u_req,door"
+#define SDLOG_COLUMNS  "date,time,uptime_s,T_air_dht,RH_dht,T_heatsink,T_wall,T_ambient,u_cmd,peltier_ok,proc,phase,setpoint,event,safety,v_bus,u_req,door," \
+                       "x_meas,x1_f32,x1_q8,xfr_f32,xfr_q8,fr_age,cyc_f32,cyc_q8"
 
 typedef enum
 {

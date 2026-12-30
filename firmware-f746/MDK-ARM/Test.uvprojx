@@ -470,6 +470,16 @@
               <FileType>1</FileType>
               <FilePath>..\Core\Src\aio.c</FilePath>
             </File>
+            <File>
+              <FileName>hibrit_model.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Core\Src\hibrit_model.c</FilePath>
+            </File>
+            <File>
+              <FileName>edgeai.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Core\Src\edgeai.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
